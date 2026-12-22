@@ -1,0 +1,504 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "eyebrow": {
+      "zh": "个人数字实验室 · 始于 2026",
+      "en": "PERSONAL DIGITAL LAB · EST. 2026"
+    },
+    "title": {
+      "zh": "Ideas into|Reality.",
+      "en": "Ideas into|Reality."
+    },
+    "description": {
+      "zh": "这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。",
+      "en": "A space for independent software, code plugins, automation tools, and technical experiments that are always evolving."
+    },
+    "status": {
+      "zh": "持续创造中",
+      "en": "Always creating"
+    },
+    "featureTitle": {
+      "zh": "ZombieMaster",
+      "en": "ZombieMaster"
+    },
+    "featureDescription": {
+      "zh": "Build small. Think beyond.",
+      "en": "Build small. Think beyond."
+    },
+    "avatar": "assets/images/avatar/portrait.jpg"
+  },
+  "sectionText": {
+    "projectsTitle": {
+      "zh": "项目",
+      "en": "Projects"
+    },
+    "projectsDescription": {
+      "zh": "一些正在构建、持续打磨的数字作品。",
+      "en": "A collection of things being built and refined."
+    },
+    "pluginsTitle": {
+      "zh": "插件与工具",
+      "en": "Plugins & tools"
+    },
+    "pluginsDescription": {
+      "zh": "小而专注的扩展，让现有软件和工作流变得更顺手。",
+      "en": "Small, focused extensions that make existing software and workflows better."
+    },
+    "laboratoryTitle": {
+      "zh": "实验室动态",
+      "en": "Lab activity"
+    },
+    "contactTitle": {
+      "zh": "联系作者",
+      "en": "Contact the author"
+    },
+    "contactDescription": {
+      "zh": "通过你常用的平台找到我。",
+      "en": "Find me on your preferred platform."
+    },
+    "aboutTitle": {
+      "zh": "Curiosity. Craft. Code.",
+      "en": "Curiosity. Craft. Code."
+    },
+    "aboutDescription": {
+      "zh": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
+      "en": "A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations."
+    }
+  },
+  "projects": [
+    {
+      "id": "openclaw-companion",
+      "name": {
+        "zh": "OpenClaw Companion",
+        "en": "OpenClaw Companion"
+      },
+      "description": {
+        "zh": "个人智能助手界面与本地自动化工作流研究。",
+        "en": "A personal AI companion interface and local automation workflow study."
+      },
+      "type": "app",
+      "status": {
+        "zh": "开发中",
+        "en": "In development"
+      },
+      "tags": [
+        "Python",
+        "AI",
+        "Desktop"
+      ],
+      "featured": true,
+      "href": "#about",
+      "linkLabel": "EXPLORE PROJECT ↗",
+      "cover": "",
+      "details": {
+        "zh": "",
+        "en": ""
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "repository": "",
+      "downloadUrl": ""
+    },
+    {
+      "id": "scrollflow",
+      "name": {
+        "zh": "ScrollFlow",
+        "en": "ScrollFlow"
+      },
+      "description": {
+        "zh": "让系统滚动更细腻自然的交互实验。",
+        "en": "An interaction experiment for smoother system-wide scrolling."
+      },
+      "type": "plugin",
+      "status": {
+        "zh": "测试版",
+        "en": "Beta"
+      },
+      "tags": [
+        "Windows",
+        "C++"
+      ],
+      "featured": false,
+      "href": "#plugins",
+      "linkLabel": "VIEW DETAILS ↗"
+    },
+    {
+      "id": "glassdesk",
+      "name": {
+        "zh": "GlassDesk",
+        "en": "GlassDesk"
+      },
+      "description": {
+        "zh": "面向桌面的轻量玻璃质感 UI 概念。",
+        "en": "A lightweight glass-inspired desktop UI concept."
+      },
+      "type": "app",
+      "status": {
+        "zh": "概念设计",
+        "en": "Concept"
+      },
+      "tags": [
+        "UI",
+        "Web"
+      ],
+      "featured": false,
+      "href": "#lab",
+      "linkLabel": "VIEW DETAILS ↗"
+    },
+    {
+      "id": "model-api-playground",
+      "name": {
+        "zh": "Model API Playground",
+        "en": "Model API Playground"
+      },
+      "description": {
+        "zh": "多模型 API 接入、调用体验与成本观察实验。",
+        "en": "Experiments with multi-model APIs, usage experience and cost tracking."
+      },
+      "type": "experiment",
+      "status": {
+        "zh": "实验中",
+        "en": "Experimental"
+      },
+      "tags": [
+        "API",
+        "LLM",
+        "Research"
+      ],
+      "featured": false,
+      "href": "#lab",
+      "linkLabel": "OPEN LAB NOTE ↗"
+    },
+    {
+      "id": "file-toolkit",
+      "name": {
+        "zh": "File Toolkit",
+        "en": "File Toolkit"
+      },
+      "description": {
+        "zh": "日常文件处理与效率增强工具集合。",
+        "en": "A collection of everyday file utilities and productivity tools."
+      },
+      "type": "plugin",
+      "status": {
+        "zh": "计划中",
+        "en": "Planned"
+      },
+      "tags": [
+        "Utility",
+        "Windows"
+      ],
+      "featured": false,
+      "href": "#plugins",
+      "linkLabel": "VIEW DETAILS ↗"
+    },
+    {
+      "id": "wallpaper-glass",
+      "name": {
+        "zh": "WallpaperGlass",
+        "en": "WallpaperGlass"
+      },
+      "description": {
+        "zh": "研究在浏览器中解析 Wallpaper Engine .pkg 壁纸包，并将 TEX 纹理转换为可预览媒体的方案。",
+        "en": "Researching a browser-based workflow for parsing Wallpaper Engine .pkg packages and converting TEX textures into previewable media."
+      },
+      "details": {
+        "zh": "探索在浏览器中导入 Wallpaper Engine 壁纸包的可行性，重点研究 WebAssembly 解析 PKG/TEX 资源、将纹理转换为标准媒体，以及场景层、动画与音频的兼容边界。",
+        "en": "Exploring browser-side Wallpaper Engine package import, with research focused on WebAssembly PKG/TEX parsing, converting textures to standard media, and the compatibility limits around scene layers, animation, and audio."
+      },
+      "features": {
+        "zh": [
+          "验证 WebAssembly 在浏览器中解析 .pkg 的流程",
+          "研究 TEX 纹理提取与图片、视频转换",
+          "记录复杂场景层、动画和音频的兼容限制"
+        ],
+        "en": [
+          "Study a WebAssembly-based .pkg parsing workflow in the browser",
+          "Explore TEX extraction and image/video conversion",
+          "Document compatibility limits for layered scenes, animation, and audio"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "研究中",
+        "en": "Researching"
+      },
+      "tags": [
+        "Wallpaper Engine",
+        "PKG",
+        "WebAssembly",
+        "TEX"
+      ],
+      "featured": true,
+      "href": "#lab",
+      "linkLabel": "VIEW RESEARCH NOTES ↗",
+      "cover": "assets/images/projects/屏幕截图 2026-12-22 140540.png",
+      "repository": "",
+      "downloadUrl": ""
+    },
+    {
+      "id": "battery-guard",
+      "name": {
+        "zh": "Battery Guard 断电守护",
+        "en": "Battery Guard"
+      },
+      "description": {
+        "zh": "监控电源适配器与电池电量，拔电、低电、恢复供电时通过 QQ 机器人推送到手机。",
+        "en": "Watches the power adapter and battery level, pushing unplug, low-battery and restore alerts to your phone through the QQ Bot API."
+      },
+      "details": {
+        "zh": "一个只用 Windows 自带 PowerShell 与 CIM 接口实现的轻量电源监控脚本，不依赖第三方库。每分钟由计划任务触发一次：读取是否接电与当前电量，和上一次状态比对，只在「刚拔电 / 刚插电 / 到达播报间隔 / 电量跌破阈值」这几种情况才推送，因此不会刷屏。低电量提醒只发一次，接上电源后自动重置。可选配置为低于某个电量时自动休眠，避免直接断电丢进度；也可联动省电模式，拔电自动进入、插电自动退出。所有阈值与间隔都在配置文件里改，无需改动代码。",
+        "en": "A lightweight power monitor built only on the PowerShell and CIM interfaces that ship with Windows, with no third-party dependencies. It runs once a minute from the Task Scheduler: it reads AC state and charge level, compares them with the previous snapshot, and only pushes when the adapter is unplugged, restored, the reporting interval elapses, or the charge drops below the configured threshold, so it never spams. The low-battery notice fires once and resets when power returns. Optional auto-hibernate below a chosen level protects unsaved work from a hard cutoff, and an optional power-saver hook can engage on battery and release on AC. Every threshold and interval lives in the config file, so no code changes are needed."
+      },
+      "features": {
+        "zh": [
+          "拔掉电源立即推送，附剩余电量",
+          "电池供电期间按设定间隔播报电量",
+          "重新插电推送恢复提醒并停止播报",
+          "低电量只提醒一次，插电后自动重置",
+          "可选：低于阈值自动休眠，避免硬断电",
+          "可选：联动省电模式，拔电进入、插电退出",
+          "状态存文件加单实例锁，反复触发不重复推送",
+          "静默运行，不闪窗、不写注册表、不装服务"
+        ],
+        "en": [
+          "Instant alert when the adapter is unplugged, with remaining charge",
+          "Periodic charge reports at a configurable interval on battery",
+          "Restore notice when power returns, then reports stop",
+          "One-shot low-battery notice that resets when plugged back in",
+          "Optional auto-hibernate below a threshold to avoid a hard cutoff",
+          "Optional power-saver hook engaged on battery, released on AC",
+          "State file plus single-instance lock, so retries never double-send",
+          "Runs silently: no console flashes, no registry writes, no services"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "可用",
+        "en": "Available"
+      },
+      "tags": [
+        "PowerShell",
+        "Windows",
+        "Automation",
+        "QQ Bot"
+      ],
+      "featured": false,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/battery-guard/battery-guard.zip",
+      "linkLabel": "DOWNLOAD ↗",
+      "cover": ""
+    },
+    {
+      "id": "campus-auto-login",
+      "name": {
+        "zh": "Campus Auto Login 校园网自动认证",
+        "en": "Campus Auto Login"
+      },
+      "description": {
+        "zh": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。",
+        "en": "Automatic Ruijie ePortal login for campus networks, so startup and reconnects need no manual sign-in."
+      },
+      "details": {
+        "zh": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。",
+        "en": "An automatic login script for Ruijie ePortal campus portals. It fires at startup, at user logon, and every 15 minutes. Each run fetches a normal website and inspects the response body length to decide whether the machine is really online — many campus gateways whitelist the OS connectivity-probe domains, so trusting the status code alone causes false positives. When unauthenticated, it extracts the session queryString (including parameters such as wlanuserip and wlanacname) from the portal redirect, then posts the credentials to the ePortal login endpoint with double URL encoding and reads the JSON result. If already online it exits without touching anything; failures are logged, and parameter-related errors trigger automatic retries. Built only on the PowerShell that ships with Windows: no third-party dependencies, no registry writes, no services. Ruijie ePortal only — other portal systems (Dr.COM, Srun, H3C) use different endpoints and are not supported."
+      },
+      "features": {
+        "zh": [
+          "开机、登录、每 15 分钟自动巡检",
+          "检查返回正文长度，避免门户探测域名放行造成误判",
+          "自动截取门户跳转里的 queryString 会话参数",
+          "参数双重 URL 编码，兼容 ePortal 的接口要求",
+          "已在线时直接退出，不做多余请求",
+          "失败分级处理，参数错误自动重试",
+          "静默运行，不闪窗、不写注册表、不装服务",
+          "账号只存本地配置文件，不外传"
+        ],
+        "en": [
+          "Runs at startup, at logon and every 15 minutes",
+          "Checks response body length instead of trusting probe-domain whitelisting",
+          "Extracts the session queryString from the portal redirect automatically",
+          "Double URL encoding to match the ePortal endpoint requirements",
+          "Exits immediately when already online, avoiding redundant requests",
+          "Tiered failure handling with automatic retry on parameter errors",
+          "Runs silently: no console flashes, no registry writes, no services",
+          "Credentials stay in a local config file and are never sent elsewhere"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "可用",
+        "en": "Available"
+      },
+      "tags": [
+        "PowerShell",
+        "Windows",
+        "Networking",
+        "Automation"
+      ],
+      "featured": false,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login.zip",
+      "linkLabel": "DOWNLOAD ↗",
+      "cover": ""
+    }
+  ],
+  "plugins": [
+    {
+      "id": "scrollflow-plugin",
+      "name": {
+        "zh": "ScrollFlow",
+        "en": "ScrollFlow"
+      },
+      "description": {
+        "zh": "让系统滚动更细腻自然的交互实验。",
+        "en": "An interaction experiment for smoother system-wide scrolling."
+      },
+      "platforms": [
+        "Windows"
+      ],
+      "version": "Beta",
+      "url": "#projects",
+      "repository": ""
+    },
+    {
+      "id": "file-toolkit-plugin",
+      "name": {
+        "zh": "File Toolkit",
+        "en": "File Toolkit"
+      },
+      "description": {
+        "zh": "日常文件处理与效率增强工具集合。",
+        "en": "A collection of everyday file utilities and productivity tools."
+      },
+      "platforms": [
+        "Windows"
+      ],
+      "version": "Planned",
+      "url": "#projects",
+      "repository": ""
+    }
+  ],
+  "laboratory": [
+    {
+      "id": "liquid-ui-study",
+      "title": {
+        "zh": "Liquid UI Study",
+        "en": "Liquid UI Study"
+      },
+      "description": {
+        "zh": "研究玻璃材质与响应式卡片布局",
+        "en": "Exploring glass materials and responsive card layouts"
+      },
+      "status": {
+        "zh": "进行中",
+        "en": "In progress"
+      }
+    },
+    {
+      "id": "api-playground",
+      "title": {
+        "zh": "API Playground",
+        "en": "API Playground"
+      },
+      "description": {
+        "zh": "整理模型接口与调用方案",
+        "en": "Mapping model APIs and integration options"
+      },
+      "status": {
+        "zh": "计划中",
+        "en": "Planned"
+      }
+    },
+    {
+      "id": "scrollflow-research",
+      "title": {
+        "zh": "ScrollFlow",
+        "en": "ScrollFlow"
+      },
+      "description": {
+        "zh": "交互原型与全局滚动测试",
+        "en": "Interaction prototype and global scroll tests"
+      },
+      "status": {
+        "zh": "研究中",
+        "en": "Researching"
+      }
+    }
+  ],
+  "about": {
+    "title": {
+      "zh": "Curiosity. Craft. Code.",
+      "en": "Curiosity. Craft. Code."
+    },
+    "description": {
+      "zh": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
+      "en": "A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations."
+    },
+    "interests": [
+      "AI",
+      "Creative coding",
+      "Desktop tools"
+    ],
+    "stack": [
+      "Python",
+      "JavaScript",
+      "C++"
+    ]
+  },
+  "contacts": [
+    {
+      "id": "wechat",
+      "name": {
+        "zh": "微信",
+        "en": "WeChat"
+      },
+      "handle": "zombie-master",
+      "url": "",
+      "icon": "assets/icons/social/wechat.svg"
+    },
+    {
+      "id": "qq",
+      "name": {
+        "zh": "QQ",
+        "en": "QQ"
+      },
+      "handle": "3633285102",
+      "url": "https://user.qzone.qq.com/3633285102",
+      "icon": "assets/icons/social/qq.svg"
+    },
+    {
+      "id": "telegram",
+      "name": {
+        "zh": "Telegram",
+        "en": "Telegram"
+      },
+      "handle": "@zombiemaster2",
+      "url": "https://t.me/zombiemaster2",
+      "icon": "assets/icons/social/telegram.svg"
+    }
+  ],
+  "defaults": {
+    "language": "zh",
+    "theme": "light",
+    "glass": "clear",
+    "wallpaper": "custom",
+    "wallpaperAsset": "assets/images/backgrounds/234 - 电脑.png",
+    "motionStrength": 6,
+    "entryBounceEnabled": true,
+    "entryBounceStrength": 2,
+    "projectCardShape": 6,
+    "projectCardSize": 2,
+    "projectCardMinWidth": 300,
+    "projectCoverPriorityLayout": true,
+    "projectClickExpandEnabled": false,
+    "musicSource": "assets/audio/DJ+Samir&Zericxxn&Nulteex+-+FUNK+MANDALA.mp3",
+    "musicAutoplay": false,
+    "musicReactiveMotion": true,
+    "musicReactiveStrength": 10
+  }
+}

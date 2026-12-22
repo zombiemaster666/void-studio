@@ -562,6 +562,14 @@ class SiteTextPage(ttk.Frame):
                 variable = StringVar(value=", ".join(value or []))
                 self.entries[path] = variable
                 ttk.Entry(self.form, textvariable=variable).grid(row=row, column=1, sticky="ew", pady=4)
+            elif path == "profile.avatar":
+                row_frame = ttk.Frame(self.form)
+                row_frame.grid(row=row, column=1, sticky="ew", pady=4)
+                row_frame.columnconfigure(0, weight=1)
+                variable = StringVar(value=str(value or ""))
+                self.entries[path] = variable
+                ttk.Entry(row_frame, textvariable=variable).grid(row=0, column=0, sticky="ew")
+                ttk.Button(row_frame, text="选择并复制头像…", command=self._browse_avatar).grid(row=0, column=1, padx=(8, 0))
             else:
                 variable = StringVar(value=str(value or ""))
                 self.entries[path] = variable
@@ -606,8 +614,25 @@ class SiteTextPage(ttk.Frame):
             else:
                 target[parts[-1]] = value
         avatar = str(self.app.data["profile"].get("avatar", ""))
-        if not avatar.startswith("assets/") or ".." in avatar or not (ROOT / avatar).is_file():
-            raise ValueError("头像路径必须指向网站 assets/ 目录中的现有文件。")
+        if not avatar.startswith("assets/images/avatar/") or ".." in avatar or "\\" in avatar or Path(avatar).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS or not (ROOT / avatar).is_file():
+            raise ValueError("头像路径必须指向 assets/images/avatar/ 中的现有图片。")
+
+    def _browse_avatar(self):
+        filename = filedialog.askopenfilename(title="选择网站头像", filetypes=[("图片", "*.png *.jpg *.jpeg *.webp *.gif")], parent=self)
+        if not filename:
+            return
+        selected = Path(filename).resolve()
+        if selected.suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+            messagebox.showerror("图片格式不支持", "请选择 PNG、JPG、WebP 或 GIF 图片。", parent=self)
+            return
+        destination_dir = ROOT / "assets" / "images" / "avatar"
+        destination_dir.mkdir(parents=True, exist_ok=True)
+        destination = destination_dir / selected.name
+        if selected != destination.resolve():
+            if destination.exists() and destination.read_bytes() != selected.read_bytes():
+                destination = destination_dir / f"{selected.stem}-avatar{selected.suffix.lower()}"
+            shutil.copy2(selected, destination)
+        self.entries["profile.avatar"].set(destination.relative_to(ROOT).as_posix())
 
 
 class StartupSettingsPage(ttk.Frame):
@@ -625,8 +650,13 @@ class StartupSettingsPage(ttk.Frame):
         self.entry_bounce_strength = tk.IntVar(value=int(defaults.get("entryBounceStrength", 5)))
         self.project_card_shape = tk.IntVar(value=int(defaults.get("projectCardShape", 6)))
         self.project_card_size = tk.IntVar(value=int(defaults.get("projectCardSize", 2)))
+        self.project_card_min_width = tk.IntVar(value=int(defaults.get("projectCardMinWidth", 300)))
+        self.project_cover_priority_layout = BooleanVar(value=bool(defaults.get("projectCoverPriorityLayout", True)))
+        self.project_click_expand_enabled = BooleanVar(value=bool(defaults.get("projectClickExpandEnabled", True)))
         self.music_source = StringVar(value=defaults.get("musicSource", ""))
         self.music_autoplay = BooleanVar(value=bool(defaults.get("musicAutoplay", False)))
+        self.music_reactive_enabled = BooleanVar(value=bool(defaults.get("musicReactiveMotion", False)))
+        self.music_reactive_strength = tk.IntVar(value=int(defaults.get("musicReactiveStrength", 3)))
         self.columnconfigure(1, weight=1)
 
         ttk.Label(self, text="网站起始状态", font=("Segoe UI", 16, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
@@ -692,7 +722,24 @@ class StartupSettingsPage(ttk.Frame):
         ttk.Entry(music_row, textvariable=self.music_source).grid(row=0, column=0, sticky="ew")
         ttk.Button(music_row, text="选择并复制本地音乐…", command=self._browse_music).grid(row=0, column=1, padx=(8, 0))
         ttk.Checkbutton(self, text="访客打开网站时自动尝试播放背景音乐（浏览器可能要求先点击播放）", variable=self.music_autoplay).grid(row=13, column=0, columnspan=3, sticky="w", pady=(7, 2))
-        ttk.Label(self, text="本地文件会复制到 assets/audio/；云端音乐填写 HTTPS 直链。所有卡片尺寸滑杆会同时调整项目卡片高度与封面区域。", wraplength=800).grid(row=14, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(self, text="全部项目卡片最小宽度（像素）").grid(row=14, column=0, sticky="w", padx=(0, 18), pady=7)
+        width_row = ttk.Frame(self)
+        width_row.grid(row=14, column=1, sticky="ew", pady=7)
+        width_row.columnconfigure(0, weight=1)
+        ttk.Scale(width_row, from_=220, to=480, variable=self.project_card_min_width, command=lambda _value: self.width_label.configure(text=f"{self.project_card_min_width.get()} px")).grid(row=0, column=0, sticky="ew")
+        self.width_label = ttk.Label(width_row, text=f"{self.project_card_min_width.get()} px", width=8)
+        self.width_label.grid(row=0, column=1, padx=(10, 0))
+        ttk.Checkbutton(self, text="允许无封面小卡片点击展开介绍（有封面卡片固定显示展开布局）", variable=self.project_click_expand_enabled).grid(row=15, column=0, columnspan=3, sticky="w", pady=5)
+        ttk.Checkbutton(self, text="封面优先排版：有插图的项目用大卡片，无插图项目用小卡片", variable=self.project_cover_priority_layout).grid(row=16, column=0, columnspan=3, sticky="w", pady=5)
+        ttk.Checkbutton(self, text="实验性：使用音乐频谱驱动全站板块律动", variable=self.music_reactive_enabled).grid(row=17, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        ttk.Label(self, text="音乐律动幅度").grid(row=18, column=0, sticky="w", padx=(0, 18), pady=7)
+        reactive_row = ttk.Frame(self)
+        reactive_row.grid(row=18, column=1, sticky="ew", pady=7)
+        reactive_row.columnconfigure(0, weight=1)
+        ttk.Scale(reactive_row, from_=0, to=10, variable=self.music_reactive_strength, command=lambda _value: self.reactive_label.configure(text=f"{self.music_reactive_strength.get()} / 10")).grid(row=0, column=0, sticky="ew")
+        self.reactive_label = ttk.Label(reactive_row, text=f"{self.music_reactive_strength.get()} / 10", width=8)
+        self.reactive_label.grid(row=0, column=1, padx=(10, 0))
+        ttk.Label(self, text="本地音乐复制到 assets/audio/；云端请填写 HTTPS 音频直链。关闭系统减少动态效果时，音乐律动自动停用。最小宽度越大，单张卡片越接近方形。", wraplength=800).grid(row=19, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
     def _browse_wallpaper(self):
         filename = filedialog.askopenfilename(title="选择网站默认壁纸", filetypes=[("图片", "*.png *.jpg *.jpeg *.webp *.gif")])
@@ -747,6 +794,8 @@ class StartupSettingsPage(ttk.Frame):
                 raise ValueError("背景音乐请使用 assets/audio/ 中的音频文件，或填写有效的 HTTPS 音频直链。")
         elif self.music_autoplay.get():
             raise ValueError("启用自动播放前，请先选择本地音乐或填写 HTTPS 音频直链。")
+        if self.music_reactive_enabled.get() and not music:
+            raise ValueError("启用音乐频谱律动前，请先选择本地音乐或填写 HTTPS 音频直链。")
         self.app.data["defaults"] = {
             "language": self.language.get(),
             "theme": self.theme.get(),
@@ -758,8 +807,13 @@ class StartupSettingsPage(ttk.Frame):
             "entryBounceStrength": max(0, min(10, int(self.entry_bounce_strength.get()))),
             "projectCardShape": max(0, min(10, int(self.project_card_shape.get()))),
             "projectCardSize": max(0, min(10, int(self.project_card_size.get()))),
+            "projectCardMinWidth": max(220, min(480, int(self.project_card_min_width.get()))),
+            "projectCoverPriorityLayout": bool(self.project_cover_priority_layout.get()),
+            "projectClickExpandEnabled": bool(self.project_click_expand_enabled.get()),
             "musicSource": music,
             "musicAutoplay": bool(self.music_autoplay.get()),
+            "musicReactiveMotion": bool(self.music_reactive_enabled.get()),
+            "musicReactiveStrength": max(0, min(10, int(self.music_reactive_strength.get()))),
         }
 
 

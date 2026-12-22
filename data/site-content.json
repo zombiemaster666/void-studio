@@ -236,7 +236,7 @@
       "linkLabel": "VIEW RESEARCH NOTES ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-22 140540.png",
       "repository": "",
-      "downloadUrl": ""
+      "downloadUrl": "assets/downloads/wallpaper-glass/wallpaper-glass-project.zip"
     },
     {
       "id": "battery-guard",
@@ -289,6 +289,60 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/battery-guard/battery-guard.zip",
+      "linkLabel": "DOWNLOAD ↗",
+      "cover": ""
+    },
+    {
+      "id": "campus-auto-login",
+      "name": {
+        "zh": "Campus Auto Login 校园网自动认证",
+        "en": "Campus Auto Login"
+      },
+      "description": {
+        "zh": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。",
+        "en": "Automatic Ruijie ePortal login for campus networks, so startup and reconnects need no manual sign-in."
+      },
+      "details": {
+        "zh": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。",
+        "en": "An automatic login script for Ruijie ePortal campus portals. It fires at startup, at user logon, and every 15 minutes. Each run fetches a normal website and inspects the response body length to decide whether the machine is really online — many campus gateways whitelist the OS connectivity-probe domains, so trusting the status code alone causes false positives. When unauthenticated, it extracts the session queryString (including parameters such as wlanuserip and wlanacname) from the portal redirect, then posts the credentials to the ePortal login endpoint with double URL encoding and reads the JSON result. If already online it exits without touching anything; failures are logged, and parameter-related errors trigger automatic retries. Built only on the PowerShell that ships with Windows: no third-party dependencies, no registry writes, no services. Ruijie ePortal only — other portal systems (Dr.COM, Srun, H3C) use different endpoints and are not supported."
+      },
+      "features": {
+        "zh": [
+          "开机、登录、每 15 分钟自动巡检",
+          "检查返回正文长度，避免门户探测域名放行造成误判",
+          "自动截取门户跳转里的 queryString 会话参数",
+          "参数双重 URL 编码，兼容 ePortal 的接口要求",
+          "已在线时直接退出，不做多余请求",
+          "失败分级处理，参数错误自动重试",
+          "静默运行，不闪窗、不写注册表、不装服务",
+          "账号只存本地配置文件，不外传"
+        ],
+        "en": [
+          "Runs at startup, at logon and every 15 minutes",
+          "Checks response body length instead of trusting probe-domain whitelisting",
+          "Extracts the session queryString from the portal redirect automatically",
+          "Double URL encoding to match the ePortal endpoint requirements",
+          "Exits immediately when already online, avoiding redundant requests",
+          "Tiered failure handling with automatic retry on parameter errors",
+          "Runs silently: no console flashes, no registry writes, no services",
+          "Credentials stay in a local config file and are never sent elsewhere"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "可用",
+        "en": "Available"
+      },
+      "tags": [
+        "PowerShell",
+        "Windows",
+        "Networking",
+        "Automation"
+      ],
+      "featured": false,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login.zip",
       "linkLabel": "DOWNLOAD ↗",
       "cover": ""
     }
@@ -439,7 +493,12 @@
     "entryBounceStrength": 2,
     "projectCardShape": 6,
     "projectCardSize": 2,
+    "projectCardMinWidth": 300,
+    "projectCoverPriorityLayout": true,
+    "projectClickExpandEnabled": true,
     "musicSource": "assets/audio/DJ+Samir&Zericxxn&Nulteex+-+FUNK+MANDALA.mp3",
-    "musicAutoplay": false
+    "musicAutoplay": false,
+    "musicReactiveMotion": true,
+    "musicReactiveStrength": 10
   }
 }
