@@ -36,50 +36,46 @@
       <section class="hero" id="home">
         <div class="glass hero-main">
           <div>
-            <div class="eyebrow" data-i18n="heroEyebrow">PERSONAL DIGITAL LAB · EST. 2026</div>
-            <h1>Ideas into<br><span>Reality.</span></h1>
-            <p class="hero-copy" data-i18n="heroCopy">这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。</p>
+            <div class="eyebrow" data-content="profile.eyebrow" data-i18n="heroEyebrow">PERSONAL DIGITAL LAB · EST. 2026</div>
+            <h1 id="heroTitle" data-content="profile.title">Ideas into<br><span>Reality.</span></h1>
+            <p class="hero-copy" data-content="profile.description" data-i18n="heroCopy">这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。</p>
           </div>
           <div class="hero-bottom">
             <a class="primary" href="#projects"><span data-i18n="explore">探索项目</span> <span>↗</span></a>
-            <span class="pill"><i class="dot"></i><span data-i18n="status">持续创造中</span></span>
+            <span class="pill"><i class="dot"></i><span data-content="profile.status" data-i18n="status">持续创造中</span></span>
             <span class="pill">DESIGN · CODE · EXPERIMENT</span>
           </div>
         </div>
         <aside class="glass hero-side">
           <div>
             <div class="eyebrow">A CREATIVE SPACE</div>
-            <div style="font-size:21px;font-weight:700;letter-spacing:-.04em;margin-top:8px" data-i18n="sideTitle">探索想法的边界</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:5px" data-i18n="sideCopy">Build small. Think beyond.</div>
+            <div style="font-size:21px;font-weight:700;letter-spacing:-.04em;margin-top:8px" data-content="profile.featureTitle" data-i18n="sideTitle">ZombieMaster</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:5px" data-content="profile.featureDescription" data-i18n="sideCopy">Build small. Think beyond.</div>
           </div>
-          <div class="avatar-stage"><div class="avatar-frame"><img class="avatar-photo" src="assets/images/avatar/portrait.jpg" alt="头像预览"></div><i class="avatar-ring ring-a"></i><i class="avatar-ring ring-b"></i><span class="avatar-caption">PROFILE / 01</span></div>
+          <div class="avatar-stage"><div class="avatar-frame"><img class="avatar-photo" id="profileAvatar" src="assets/images/avatar/portrait.jpg" alt="头像预览"></div><i class="avatar-ring ring-a"></i><i class="avatar-ring ring-b"></i><span class="avatar-caption">PROFILE / 01</span></div>
           <div class="side-meta"><span>INDEPENDENT CREATOR</span><span>✳ 01 / 26</span></div>
         </aside>
       </section>
 
       <section class="stats" aria-label="Studio statistics">
-        <div class="glass stat"><span data-i18n="statProjects">项目作品</span><strong>08</strong><span>PROJECTS</span></div>
-        <div class="glass stat"><span data-i18n="statPlugins">插件与工具</span><strong>12</strong><span>PLUGINS & TOOLS</span></div>
-        <div class="glass stat"><span data-i18n="statExperiments">实验记录</span><strong>06</strong><span>EXPERIMENTS</span></div>
+        <div class="glass stat"><span data-i18n="statProjects">项目作品</span><strong id="projectCount">05</strong><span>PROJECTS</span></div>
+        <div class="glass stat"><span data-i18n="statPlugins">插件与工具</span><strong id="pluginCount">02</strong><span>PLUGINS & TOOLS</span></div>
+        <div class="glass stat"><span data-i18n="statExperiments">实验记录</span><strong id="experimentCount">03</strong><span>EXPERIMENTS</span></div>
         <div class="glass stat"><span data-i18n="statUpdates">最近更新</span><strong>12.22</strong><span>DECEMBER · 2026</span></div>
       </section>
 
       <section id="contact" class="contact-section">
         <div class="section-head">
-          <div><div class="eyebrow" data-i18n="contactKicker">DIRECT CHANNELS / 00</div><h2 data-i18n="contactTitle">联系作者</h2></div>
-          <p data-i18n="contactSub">通过你常用的平台找到我。</p>
+          <div><div class="eyebrow" data-i18n="contactKicker">DIRECT CHANNELS / 00</div><h2 data-content="sectionText.contactTitle" data-i18n="contactTitle">联系作者</h2></div>
+          <p data-content="sectionText.contactDescription" data-i18n="contactSub">通过你常用的平台找到我。</p>
         </div>
-        <div class="contact-grid">
-          <article class="glass contact-card wechat"><div class="contact-card-top"><span class="contact-symbol"><img src="assets/icons/social/wechat.svg" alt="WeChat"></span><span class="contact-state">WECHAT</span></div><h3 data-i18n="wechatTitle">微信</h3><p class="contact-handle">zombie-master</p><button class="contact-action" id="copyWechat" type="button"><span id="copyWechatLabel" data-i18n="copyWechat">复制微信号</span></button></article>
-          <article class="glass contact-card qq"><div class="contact-card-top"><span class="contact-symbol"><img src="assets/icons/social/qq.svg" alt="QQ"></span><span class="contact-state">QQ</span></div><h3 data-i18n="qqTitle">QQ</h3><p class="contact-handle">3633285102</p><a class="contact-action" href="https://user.qzone.qq.com/3633285102" target="_blank" rel="noreferrer" data-i18n="openQzone">打开 QQ 空间 ↗</a></article>
-          <article class="glass contact-card telegram"><div class="contact-card-top"><span class="contact-symbol"><img src="assets/icons/social/telegram.svg" alt="Telegram"></span><span class="contact-state">TELEGRAM</span></div><h3 data-i18n="telegramTitle">Telegram</h3><p class="contact-handle">@zombiemaster2</p><a class="contact-action" href="https://t.me/zombiemaster2" target="_blank" rel="noreferrer" data-i18n="openTelegram">打开 Telegram ↗</a></article>
-        </div>
+        <div class="contact-grid" id="contactGrid"></div>
       </section>
 
       <section id="projects">
         <div class="section-head">
-          <div><div class="eyebrow">PROJECTS / 01</div><h2 data-i18n="projectsTitle">项目</h2></div>
-          <p data-i18n="projectsSub">一些正在构建、持续打磨的数字作品。</p>
+          <div><div class="eyebrow">PROJECTS / 01</div><h2 data-content="sectionText.projectsTitle" data-i18n="projectsTitle">项目</h2></div>
+          <p data-content="sectionText.projectsDescription" data-i18n="projectsSub">一些正在构建、持续打磨的数字作品。</p>
         </div>
         <div class="toolbar">
           <div class="filters">
@@ -90,74 +86,30 @@
           </div>
           <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="搜索项目 / Search projects" aria-label="Search projects"></label>
         </div>
-        <div class="project-grid" id="projectGrid">
-          <article class="glass project featured" data-type="app" data-search="openclaw desktop assistant automation python ai">
-            <div class="project-top"><span class="pill">FEATURED · 01</span><span class="pill">● IN DEVELOPMENT</span></div>
-            <div class="project-art"></div>
-            <h3>OpenClaw Companion</h3>
-            <p data-i18n="p1">个人智能助手界面与本地自动化工作流研究。</p>
-            <div class="tags"><span class="tag">Python</span><span class="tag">AI</span><span class="tag">Desktop</span></div>
-            <a class="project-link" href="#about">EXPLORE PROJECT ↗</a>
-          </article>
-          <article class="glass project" data-type="plugin" data-search="scrollflow smooth scrolling windows plugin">
-            <div class="project-top"><span class="pill">PLUGIN · 02</span><span class="pill">BETA</span></div>
-            <div class="project-art"></div>
-            <h3>ScrollFlow</h3>
-            <p data-i18n="p2">让系统滚动更细腻自然的交互实验。</p>
-            <div class="tags"><span class="tag">Windows</span><span class="tag">C++</span></div>
-            <a class="project-link" href="#plugins">VIEW DETAILS ↗</a>
-          </article>
-          <article class="glass project" data-type="app" data-search="glassdesk desktop ui theme">
-            <div class="project-top"><span class="pill">APP · 03</span><span class="pill">CONCEPT</span></div>
-            <div class="project-art"></div>
-            <h3>GlassDesk</h3>
-            <p data-i18n="p3">面向桌面的轻量玻璃质感 UI 概念。</p>
-            <div class="tags"><span class="tag">UI</span><span class="tag">Web</span></div>
-            <a class="project-link" href="#lab">VIEW DETAILS ↗</a>
-          </article>
-          <article class="glass project wide" data-type="experiment" data-search="api playground model api experiment">
-            <div class="project-top"><span class="pill">LAB · 04</span><span class="pill">EXPERIMENTAL</span></div>
-            <div class="project-art"></div>
-            <h3>Model API Playground</h3>
-            <p data-i18n="p4">多模型 API 接入、调用体验与成本观察实验。</p>
-            <div class="tags"><span class="tag">API</span><span class="tag">LLM</span><span class="tag">Research</span></div>
-            <a class="project-link" href="#lab">OPEN LAB NOTE ↗</a>
-          </article>
-          <article class="glass project" data-type="plugin" data-search="file toolkit windows utility">
-            <div class="project-top"><span class="pill">TOOL · 05</span><span class="pill">PLANNED</span></div>
-            <div class="project-art"></div>
-            <h3>File Toolkit</h3>
-            <p data-i18n="p5">日常文件处理与效率增强工具集合。</p>
-            <div class="tags"><span class="tag">Utility</span><span class="tag">Windows</span></div>
-            <a class="project-link" href="#plugins">VIEW DETAILS ↗</a>
-          </article>
-        </div>
+        <div class="project-grid" id="projectGrid" aria-live="polite"></div>
         <div class="glass empty" id="emptyState">没有找到匹配的项目 / No matching projects.</div>
       </section>
 
       <div class="bottom-grid">
         <section class="glass info-card" id="plugins">
           <div class="eyebrow">EXTENSIONS / 02</div>
-          <h3 data-i18n="pluginTitle">插件与工具</h3>
-          <p data-i18n="pluginCopy">小而专注的扩展，让现有软件和工作流变得更顺手。</p>
-          <div class="tags" style="margin-top:18px"><span class="tag">Browser Extensions</span><span class="tag">System Tools</span><span class="tag">Code Utilities</span></div>
+          <h3 data-content="sectionText.pluginsTitle" data-i18n="pluginTitle">插件与工具</h3>
+          <p data-content="sectionText.pluginsDescription" data-i18n="pluginCopy">小而专注的扩展，让现有软件和工作流变得更顺手。</p>
+          <div class="plugin-list" id="pluginList"></div>
           <a class="project-link" href="#projects">BROWSE COLLECTION ↗</a>
         </section>
         <section class="glass info-card" id="lab">
           <div class="eyebrow">FIELD NOTES / 03</div>
-          <h3 data-i18n="labTitle">实验室动态</h3>
-          <div class="activity">
-            <div class="activity-row"><i></i><div><b>Liquid UI Study</b><br><span data-i18n="activity1">研究玻璃材质与响应式卡片布局 · 进行中</span></div></div>
-            <div class="activity-row"><i></i><div><b>API Playground</b><br><span data-i18n="activity2">整理模型接口与调用方案 · 计划中</span></div></div>
-            <div class="activity-row"><i></i><div><b>ScrollFlow</b><br><span data-i18n="activity3">交互原型与全局滚动测试 · 研究中</span></div></div>
-          </div>
+          <h3 data-content="sectionText.laboratoryTitle" data-i18n="labTitle">实验室动态</h3>
+          <div class="activity" id="activityList"></div>
         </section>
       </div>
 
       <section class="glass info-card" id="about" style="margin-top:14px;min-height:auto">
         <div class="eyebrow">BEHIND THE STUDIO / 04</div>
-        <h3>Curiosity. Craft. Code.</h3>
-        <p data-i18n="aboutCopy">一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。</p>
+        <h3 data-content="about.title">Curiosity. Craft. Code.</h3>
+        <p data-content="about.description" data-i18n="aboutCopy">一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。</p>
+        <div class="tags about-tags" id="aboutTags"></div>
       </section>
     </main>
     <footer><span>© 2026 VOID STUDIO. ALL RIGHTS RESERVED.</span><span>MADE WITH CURIOSITY · <a href="#home">BACK TO TOP ↑</a></span></footer>

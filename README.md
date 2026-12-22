@@ -4,13 +4,25 @@ Responsive bilingual personal digital lab with ice glass surfaces, project filte
 
 ## Run locally
 
-Open `index.html` directly, or serve the folder with `python -m http.server 8080` and visit `http://localhost:8080`.
+Run `python -m http.server 8080` in this folder and visit `http://localhost:8080`. The page loads editable content from `data/site-content.json`, so use a local server instead of opening the HTML with `file://`.
 
 ## Deploy with GitHub Pages
 
 The repository includes a GitHub Actions workflow in `.github/workflows/pages.yml`. After pushing `main`, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source if GitHub has not selected it automatically. Each push to `main` then publishes the site.
 
 The public repository is `zombiemaster666/void-studio` and its deployed address is `https://zombiemaster666.github.io/void-studio/`.
+
+## Graphical content editor
+
+On Windows, double-click `Start VOID Studio Editor.bat`. The editor uses Python's built-in Tkinter and has no extra packages to install. It edits `data/site-content.json`, which the live site reads for projects, plugins, laboratory notes, contact cards, and the home/about text.
+
+- Use the tabs to add, edit, or remove items; project covers can be selected from disk and copied into the site's `assets/` folder.
+- **AI 模板提示词** copies the ZIP format instructions and saves a copy to `tools/AI_TEMPLATE_PROMPT.md`.
+- **导入 AI ZIP** validates `void-studio-template.json` and optional raster images before merging them into the selected content section. It does not run scripts from the ZIP.
+- **预览网站** saves the current content, starts a local preview server, and opens the site in your browser.
+- **一键推送 GitHub** saves changes, shows the staged file list, asks for confirmation, then commits and pushes to the configured `origin/main`. GitHub authentication must already be available on this computer.
+
+The version 1.7 site snapshot is preserved. The next editor-backed site release is recorded under `versions/1.8`.
 
 ## Replace the avatar
 

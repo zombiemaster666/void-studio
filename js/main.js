@@ -38,6 +38,7 @@
       set(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
     };
     let lang = "zh";
+    let siteContent = null;
     const langBtn = document.getElementById("langToggle");
     const themeBtn = document.getElementById("themeToggle");
     function setLang(next) {
@@ -47,6 +48,7 @@
       });
       langBtn.textContent = next === "zh" ? "中" : "EN";
       document.getElementById("searchInput").placeholder = next === "zh" ? "搜索项目 / Search projects" : "Search projects";
+      if (siteContent) renderSiteContent();
     }
     langBtn.addEventListener("click", () => setLang(lang === "zh" ? "en" : "zh"));
     const savedTheme = storage.get("void-theme");
@@ -70,11 +72,11 @@
     const savedMotion=Number(storage.get("void-motion-strength"));if(Number.isFinite(savedMotion)&&savedMotion>=0&&savedMotion<=10)motionRange.value=String(savedMotion);
     function syncMotion(){motionValue.value=`${motionRange.value} / 10`;motionValue.textContent=motionValue.value;}
     syncMotion();motionRange.addEventListener("input",()=>{syncMotion();storage.set("void-motion-strength",motionRange.value);});
-    document.getElementById("copyWechat").addEventListener("click",async()=>{const label=document.getElementById("copyWechatLabel");try{await navigator.clipboard.writeText("zombie-master");}catch(_){const field=document.createElement("textarea");field.value="zombie-master";field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();document.execCommand("copy");field.remove();}label.textContent=translations[lang].copiedWechat;setTimeout(()=>label.textContent=translations[lang].copyWechat,1300);});
+    document.addEventListener("click",async event=>{const button=event.target.closest("[data-copy-contact]");if(!button)return;const handle=button.dataset.copyContact;const label=button.querySelector("span");try{await navigator.clipboard.writeText(handle);}catch(_){const field=document.createElement("textarea");field.value=handle;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();document.execCommand("copy");field.remove();}label.textContent=translations[lang].copiedWechat;setTimeout(()=>label.textContent=translations[lang].copyWechat,1300);});
     const filterButtons = [...document.querySelectorAll(".filter")];
     let currentFilter = "all";
     const searchInput = document.getElementById("searchInput");
-    const cards = [...document.querySelectorAll(".project")];
+    let cards = [...document.querySelectorAll(".project")];
     const projectGrid = document.getElementById("projectGrid");
     function filterCards(rearrange=false) {
       const q = searchInput.value.trim().toLowerCase(); let count = 0, visible=[];
@@ -148,4 +150,47 @@
     document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", () => {
       document.querySelectorAll(".mobile-dock a").forEach(x => x.classList.toggle("active", x.getAttribute("href") === a.getAttribute("href")));
     }));
+
+    function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
+    function localized(value){if(value&&typeof value==="object")return String(value[lang]??value.en??value.zh??"");return String(value??"");}
+    function siteValue(path){return path.split(".").reduce((value,key)=>value?.[key],siteContent);}
+    function safeAsset(value){const path=String(value??"");return path.startsWith("assets/")&&!path.includes("..")&&!path.includes("\\")?path:"";}
+    function safeHref(value){const href=String(value??"").trim();return href.startsWith("#")||/^https?:\/\//i.test(href)?href:"#";}
+    function renderSiteContent(){
+      if(!siteContent)return;
+      document.querySelectorAll("[data-content]").forEach(element=>{
+        const value=localized(siteValue(element.dataset.content));
+        if(element.id==="heroTitle"){const [first,second]=value.split("|",2);element.innerHTML=escapeHtml(first||value)+(second?`<br><span>${escapeHtml(second)}</span>`:"");}
+        else element.textContent=value;
+      });
+      const avatar=document.getElementById("profileAvatar"),avatarPath=safeAsset(siteContent.profile?.avatar);if(avatarPath)avatar.src=avatarPath;
+      const typeNames={app:lang==="zh"?"应用":"APP",plugin:lang==="zh"?"插件":"PLUGIN",experiment:lang==="zh"?"实验":"LAB"};
+      const projectGrid=document.getElementById("projectGrid");
+      projectGrid.innerHTML=(siteContent.projects||[]).map((project,index)=>{
+        const name=localized(project.name),description=localized(project.description),status=localized(project.status),type=typeNames[project.type]||typeNames.app;
+        const tags=(project.tags||[]).map(tag=>`<span class="tag">${escapeHtml(tag)}</span>`).join("");
+        const cover=safeAsset(project.cover);
+        const artwork=cover?`<img class="project-cover" src="${escapeHtml(cover)}" alt="${escapeHtml(name)}">`:"";
+        const search=[name,localized(project.name?.zh),localized(project.name?.en),description,localized(project.description?.zh),localized(project.description?.en),...(project.tags||[])].join(" ").toLowerCase();
+        return `<article class="glass project${project.featured?" featured":""}" data-type="${escapeHtml(project.type||"app")}" data-search="${escapeHtml(search)}"><div class="project-top"><span class="pill">${escapeHtml(type)} · ${String(index+1).padStart(2,"0")}</span><span class="pill">● ${escapeHtml(status)}</span></div><div class="project-art">${artwork}</div><h3>${escapeHtml(name)}</h3><p>${escapeHtml(description)}</p><div class="tags">${tags}</div><a class="project-link" href="${escapeHtml(safeHref(project.href))}">${escapeHtml(project.linkLabel||"VIEW DETAILS ↗")}</a></article>`;
+      }).join("");
+      document.getElementById("projectCount").textContent=String((siteContent.projects||[]).length).padStart(2,"0");
+      document.getElementById("pluginCount").textContent=String((siteContent.plugins||[]).length).padStart(2,"0");
+      document.getElementById("experimentCount").textContent=String((siteContent.laboratory||[]).length).padStart(2,"0");
+      document.getElementById("pluginList").innerHTML=(siteContent.plugins||[]).map(plugin=>{
+        const link=plugin.url||plugin.repository||"";
+        const href=safeHref(link),external=href.startsWith("https://")?` target="_blank" rel="noreferrer"`:"";
+        return `<article class="plugin-entry"><div class="plugin-entry-head"><strong>${escapeHtml(localized(plugin.name))}</strong><span class="tag">${escapeHtml(plugin.version||"")}</span></div><p>${escapeHtml(localized(plugin.description))}</p><div class="tags">${(plugin.platforms||[]).map(platform=>`<span class="tag">${escapeHtml(platform)}</span>`).join("")}</div>${link?`<a class="project-link" href="${escapeHtml(href)}"${external}>${escapeHtml(lang==="zh"?"打开插件 ↗":"OPEN PLUGIN ↗")}</a>`:""}</article>`;
+      }).join("");
+      document.getElementById("activityList").innerHTML=(siteContent.laboratory||[]).map(item=>`<div class="activity-row"><i></i><div><b>${escapeHtml(localized(item.title))}</b><br><span>${escapeHtml(localized(item.description))} · ${escapeHtml(localized(item.status))}</span></div></div>`).join("");
+      document.getElementById("aboutTags").innerHTML=[...(siteContent.about?.interests||[]),...(siteContent.about?.stack||[])].map(tag=>`<span class="tag">${escapeHtml(tag)}</span>`).join("");
+      document.getElementById("contactGrid").innerHTML=(siteContent.contacts||[]).map(contact=>{
+        const name=localized(contact.name),handle=escapeHtml(contact.handle),icon=safeAsset(contact.icon),id=escapeHtml(contact.id);
+        const action=contact.id==="wechat"?`<button class="contact-action" data-copy-contact="${handle}" type="button"><span>${escapeHtml(lang==="zh"?"复制账号":"Copy ID")}</span></button>`:contact.url?`<a class="contact-action" href="${escapeHtml(safeHref(contact.url))}" target="_blank" rel="noreferrer">${escapeHtml(lang==="zh"?`打开 ${name} ↗`:`Open ${name} ↗`)}</a>`:"";
+        return `<article class="glass contact-card ${id}"><div class="contact-card-top"><span class="contact-symbol"><img src="${escapeHtml(icon)}" alt="${escapeHtml(name)}"></span><span class="contact-state">${id.toUpperCase()}</span></div><h3>${escapeHtml(name)}</h3><p class="contact-handle">${handle}</p>${action}</article>`;
+      }).join("");
+      cards=[...projectGrid.querySelectorAll(".project")];
+      if(typeof filterCards==="function")filterCards(true);
+    }
+    fetch("data/site-content.json",{cache:"no-store"}).then(response=>{if(!response.ok)throw new Error(`Content load failed: ${response.status}`);return response.json();}).then(data=>{if(data.schemaVersion!==1)throw new Error("Unsupported site content schema");siteContent=data;renderSiteContent();}).catch(error=>console.error("VOID STUDIO content could not be loaded",error));
   

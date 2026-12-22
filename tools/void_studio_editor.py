@@ -1,0 +1,754 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+import webbrowser
+import zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path, PurePosixPath
+from tkinter import BooleanVar, StringVar, filedialog, messagebox, ttk
+import tkinter as tk
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_FILE = ROOT / "data" / "site-content.json"
+PROMPT_FILE = ROOT / "tools" / "AI_TEMPLATE_PROMPT.md"
+MAX_ZIP_SIZE = 50 * 1024 * 1024
+MAX_UNPACKED_SIZE = 100 * 1024 * 1024
+MAX_ZIP_FILES = 300
+ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+
+AI_PROMPT = r"""# VOID STUDIO content package prompt
+
+Create a content package ZIP for the VOID STUDIO personal digital lab website. Do not return HTML, CSS, JavaScript, Python, executable code, or instructions that require running code. Return a ZIP file only.
+
+The ZIP must contain `void-studio-template.json` at its root. Optional image assets may be stored below `assets/images/projects/` or `assets/images/plugins/`. Use unique, lowercase, hyphenated filenames. The importer accepts PNG, JPG, JPEG, WebP, and GIF images only.
+
+Manifest shape:
+```json
+{
+  "format": "void-studio-template",
+  "schemaVersion": 1,
+  "target": "projects",
+  "items": [
+    {
+      "id": "unique-project-id",
+      "name": {"zh": "中文名称", "en": "English name"},
+      "description": {"zh": "中文简介", "en": "English summary"},
+      "type": "app",
+      "status": {"zh": "开发中", "en": "In development"},
+      "tags": ["Python", "AI"],
+      "featured": false,
+      "href": "https://example.com/",
+      "linkLabel": "OPEN PROJECT ↗",
+      "cover": "assets/images/projects/unique-project-id.webp"
+    }
+  ]
+}
+```
+
+Allowed `target` values are `projects`, `plugins`, `laboratory`, `contacts`, and `siteText`.
+- Projects: `type` must be `app`, `plugin`, or `experiment`; each item needs a unique id, bilingual name and description. `cover` is optional.
+- Plugins: each item uses `id`, bilingual `name` and `description`, `platforms` (array), `version`, `url`, and `repository`.
+- Laboratory: each item uses `id`, bilingual `title`, `description`, and `status`.
+- Contacts: each item uses `id`, bilingual `name`, `handle`, `url`, and `icon`. Use only `wechat`, `qq`, or `telegram` ids and the existing site icons under `assets/icons/social/`.
+- Site text: use a `patch` object containing only fields from `profile`, `sectionText`, or `about`; bilingual text must have `zh` and `en` values.
+
+Use one item per project/plugin/lab entry. Use stable ids with lowercase letters, numbers, and hyphens. Existing ids are updated; new ids are added. Every asset path in JSON must match the ZIP path exactly. Keep descriptions short and factual. Never include secrets, personal data not supplied by the user, or files outside the allowed image formats.
+"""
+
+
+COLLECTIONS = {
+    "项目": {
+        "key": "projects",
+        "fields": [
+            ("id", "唯一 ID", "entry"),
+            ("name", "项目名称", "localized"),
+            ("description", "项目介绍", "localized_text"),
+            ("type", "分类", "choice:app,plugin,experiment"),
+            ("status", "状态", "localized"),
+            ("tags", "技术标签（逗号分隔）", "csv"),
+            ("featured", "首页重点项目", "bool"),
+            ("href", "项目链接（URL 或 #板块）", "entry"),
+            ("linkLabel", "链接按钮文字", "entry"),
+            ("cover", "封面资源路径（可留空）", "asset"),
+        ],
+    },
+    "插件": {
+        "key": "plugins",
+        "fields": [
+            ("id", "唯一 ID", "entry"),
+            ("name", "插件名称", "localized"),
+            ("description", "简介", "localized_text"),
+            ("platforms", "支持平台（逗号分隔）", "csv"),
+            ("version", "版本 / 状态", "entry"),
+            ("url", "官网或下载链接", "entry"),
+            ("repository", "仓库链接", "entry"),
+        ],
+    },
+    "实验室": {
+        "key": "laboratory",
+        "fields": [
+            ("id", "唯一 ID", "entry"),
+            ("title", "实验名称", "localized"),
+            ("description", "研究内容", "localized_text"),
+            ("status", "进度状态", "localized"),
+        ],
+    },
+    "联系入口": {
+        "key": "contacts",
+        "fields": [
+            ("id", "平台 ID（wechat / qq / telegram）", "entry"),
+            ("name", "平台名称", "localized"),
+            ("handle", "账号", "entry"),
+            ("url", "个人页面链接", "entry"),
+            ("icon", "图标资源路径", "asset"),
+        ],
+    },
+}
+
+SITE_FIELDS = [
+    ("profile.title", "首页主标题（用 | 分隔强调行）", "localized"),
+    ("profile.eyebrow", "首页眉题", "localized"),
+    ("profile.description", "首页介绍", "localized_text"),
+    ("profile.status", "当前状态", "localized"),
+    ("profile.featureTitle", "头像旁标题", "localized"),
+    ("profile.featureDescription", "头像旁短句", "localized"),
+    ("profile.avatar", "头像路径", "entry"),
+    ("sectionText.projectsTitle", "项目板块标题", "localized"),
+    ("sectionText.projectsDescription", "项目板块介绍", "localized_text"),
+    ("sectionText.pluginsTitle", "插件板块标题", "localized"),
+    ("sectionText.pluginsDescription", "插件板块介绍", "localized_text"),
+    ("sectionText.laboratoryTitle", "实验室板块标题", "localized"),
+    ("sectionText.contactTitle", "联系板块标题", "localized"),
+    ("sectionText.contactDescription", "联系板块介绍", "localized_text"),
+    ("about.title", "关于标题", "localized"),
+    ("about.description", "关于介绍", "localized_text"),
+    ("about.interests", "兴趣方向（逗号分隔）", "csv"),
+    ("about.stack", "技术栈（逗号分隔）", "csv"),
+]
+
+
+def read_data() -> dict:
+    with DATA_FILE.open("r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def write_data(data: dict) -> None:
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = DATA_FILE.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, DATA_FILE)
+
+
+def loc_pair() -> dict:
+    return {"zh": "", "en": ""}
+
+
+def blank_item(target: str, number: int) -> dict:
+    slug = f"new-{number}"
+    if target == "projects":
+        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "type": "app", "status": loc_pair(), "tags": [], "featured": False, "href": "#about", "linkLabel": "VIEW DETAILS ↗", "cover": ""}
+    if target == "plugins":
+        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "platforms": [], "version": "", "url": "", "repository": ""}
+    if target == "laboratory":
+        return {"id": slug, "title": loc_pair(), "description": loc_pair(), "status": loc_pair()}
+    return {"id": "wechat", "name": loc_pair(), "handle": "", "url": "", "icon": "assets/icons/social/wechat.svg"}
+
+
+class CollectionPage(ttk.Frame):
+    def __init__(self, master, app, title: str, definition: dict):
+        super().__init__(master, padding=12)
+        self.app = app
+        self.key = definition["key"]
+        self.fields = definition["fields"]
+        self.widgets: dict[str, object] = {}
+        self.vars: dict[str, object] = {}
+        self.current_index: int | None = None
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
+
+        left = ttk.Frame(self, padding=(0, 0, 12, 0))
+        left.grid(row=0, column=0, sticky="ns")
+        ttk.Label(left, text=title, font=("Segoe UI", 13, "bold")).pack(anchor="w", pady=(0, 8))
+        self.listbox = tk.Listbox(left, width=28, height=25, activestyle="dotbox", exportselection=False)
+        self.listbox.pack(fill="y", expand=True)
+        self.listbox.bind("<<ListboxSelect>>", self._select)
+        controls = ttk.Frame(left)
+        controls.pack(fill="x", pady=(8, 0))
+        ttk.Button(controls, text="＋ 新建", command=self.add_item).pack(side="left", fill="x", expand=True)
+        ttk.Button(controls, text="删除", command=self.delete_item).pack(side="left", padx=(6, 0))
+
+        form = ttk.LabelFrame(self, text="内容编辑", padding=12)
+        form.grid(row=0, column=1, sticky="nsew")
+        form.columnconfigure(1, weight=1)
+        for row, (key, label, kind) in enumerate(self.fields):
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky="nw", padx=(0, 12), pady=5)
+            self._add_control(form, row, key, kind)
+        self.listbox_refresh()
+
+    def _add_control(self, parent, row: int, key: str, kind: str):
+        if kind == "localized" or kind == "localized_text":
+            wrap = ttk.Frame(parent)
+            wrap.grid(row=row, column=1, sticky="ew", pady=3)
+            wrap.columnconfigure(1, weight=1)
+            wrap.columnconfigure(3, weight=1)
+            for col, language, caption in ((0, "zh", "中文"), (2, "en", "English")):
+                ttk.Label(wrap, text=caption).grid(row=0, column=col, sticky="nw", padx=(0, 5))
+                if kind == "localized_text":
+                    widget = tk.Text(wrap, width=30, height=3, wrap="word", font=("Segoe UI", 9))
+                    widget.grid(row=0, column=col + 1, sticky="ew", padx=(0, 8))
+                else:
+                    variable = StringVar()
+                    widget = ttk.Entry(wrap, textvariable=variable)
+                    widget.grid(row=0, column=col + 1, sticky="ew", padx=(0, 8))
+                    self.vars[f"{key}.{language}"] = variable
+                self.widgets[f"{key}.{language}"] = widget
+            return
+        if kind == "bool":
+            variable = BooleanVar()
+            self.vars[key] = variable
+            ttk.Checkbutton(parent, variable=variable, text="显示为重点项目").grid(row=row, column=1, sticky="w", pady=5)
+            return
+        if kind.startswith("choice:"):
+            variable = StringVar()
+            self.vars[key] = variable
+            options = kind.split(":", 1)[1].split(",")
+            ttk.Combobox(parent, textvariable=variable, values=options, state="readonly", width=24).grid(row=row, column=1, sticky="w", pady=5)
+            return
+        if kind == "asset":
+            wrap = ttk.Frame(parent)
+            wrap.grid(row=row, column=1, sticky="ew", pady=5)
+            wrap.columnconfigure(0, weight=1)
+            variable = StringVar()
+            self.vars[key] = variable
+            ttk.Entry(wrap, textvariable=variable).grid(row=0, column=0, sticky="ew")
+            ttk.Button(wrap, text="选择文件…", command=lambda v=variable: self._browse_asset(v)).grid(row=0, column=1, padx=(6, 0))
+            return
+        if kind == "csv":
+            variable = StringVar()
+            self.vars[key] = variable
+            ttk.Entry(parent, textvariable=variable).grid(row=row, column=1, sticky="ew", pady=5)
+            return
+        variable = StringVar()
+        self.vars[key] = variable
+        ttk.Entry(parent, textvariable=variable).grid(row=row, column=1, sticky="ew", pady=5)
+
+    def _browse_asset(self, variable: StringVar):
+        path = filedialog.askopenfilename(title="选择项目图片", filetypes=[("图片", "*.png *.jpg *.jpeg *.webp *.gif"), ("所有文件", "*.*")])
+        if not path:
+            return
+        selected = Path(path).resolve()
+        if selected.suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+            messagebox.showerror("图片格式不支持", "请选择 PNG、JPG、WebP 或 GIF 图片。", parent=self)
+            return
+        try:
+            relative = selected.relative_to(ROOT)
+            variable.set(relative.as_posix())
+            return
+        except ValueError:
+            pass
+        destination = ROOT / "assets" / "images" / "projects" / selected.name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists() and destination.read_bytes() != selected.read_bytes():
+            messagebox.showerror("文件已存在", "同名图片已存在。请先重命名图片再导入。", parent=self)
+            return
+        if not destination.exists():
+            shutil.copy2(selected, destination)
+        variable.set(destination.relative_to(ROOT).as_posix())
+
+    def _select(self, _event=None):
+        selected = self.listbox.curselection()
+        if not selected:
+            return
+        index = selected[0]
+        if index == self.current_index:
+            return
+        self._read_form_into_item()
+        self.current_index = index
+        self._load_item(self.app.data[self.key][index])
+
+    def _load_item(self, item: dict):
+        for key, _label, kind in self.fields:
+            if kind in ("localized", "localized_text"):
+                value = item.get(key) if isinstance(item.get(key), dict) else {}
+                for language in ("zh", "en"):
+                    widget = self.widgets[f"{key}.{language}"]
+                    text = str(value.get(language, ""))
+                    if kind == "localized_text":
+                        widget.delete("1.0", "end")
+                        widget.insert("1.0", text)
+                    else:
+                        self.vars[f"{key}.{language}"].set(text)
+            elif kind == "bool":
+                self.vars[key].set(bool(item.get(key, False)))
+            elif kind == "csv":
+                value = item.get(key, [])
+                self.vars[key].set(", ".join(str(part) for part in value) if isinstance(value, list) else str(value))
+            else:
+                self.vars[key].set(str(item.get(key, "")))
+
+    def _read_form_into_item(self):
+        if self.current_index is None or self.current_index >= len(self.app.data[self.key]):
+            return
+        item = dict(self.app.data[self.key][self.current_index])
+        for key, _label, kind in self.fields:
+            if kind in ("localized", "localized_text"):
+                pair = {}
+                for language in ("zh", "en"):
+                    widget = self.widgets[f"{key}.{language}"]
+                    pair[language] = widget.get("1.0", "end-1c").strip() if kind == "localized_text" else self.vars[f"{key}.{language}"].get().strip()
+                item[key] = pair
+            elif kind == "bool":
+                item[key] = bool(self.vars[key].get())
+            elif kind == "csv":
+                item[key] = [part.strip() for part in self.vars[key].get().split(",") if part.strip()]
+            else:
+                item[key] = self.vars[key].get().strip()
+        self.app.data[self.key][self.current_index] = item
+
+    def listbox_refresh(self, select: int | None = None):
+        self.listbox.delete(0, "end")
+        for item in self.app.data[self.key]:
+            title = item.get("name") or item.get("title") or {}
+            label = title.get("zh") if isinstance(title, dict) else str(title)
+            self.listbox.insert("end", f"{label or item.get('id','未命名')}  ·  {item.get('id','')}")
+        if self.app.data[self.key]:
+            index = min(select if select is not None else (self.current_index or 0), len(self.app.data[self.key]) - 1)
+            self.current_index = index
+            self.listbox.selection_set(index)
+            self._load_item(self.app.data[self.key][index])
+        else:
+            self.current_index = None
+
+    def add_item(self):
+        self._read_form_into_item()
+        item = blank_item(self.key, len(self.app.data[self.key]) + 1)
+        if self.key == "contacts":
+            used = {entry.get("id") for entry in self.app.data[self.key]}
+            if len(used) >= 3:
+                messagebox.showinfo("联系入口", "网站目前支持微信、QQ 和 Telegram 三个原生联系入口。", parent=self)
+                return
+            item["id"] = next(platform for platform in ("wechat", "qq", "telegram") if platform not in used)
+        self.app.data[self.key].append(item)
+        self.current_index = len(self.app.data[self.key]) - 1
+        self.listbox_refresh(select=self.current_index)
+
+    def delete_item(self):
+        if self.current_index is None:
+            return
+        item = self.app.data[self.key][self.current_index]
+        if not messagebox.askyesno("删除内容", f"确定删除“{item.get('id', '此条内容')}”吗？", parent=self):
+            return
+        del self.app.data[self.key][self.current_index]
+        self.current_index = min(self.current_index, len(self.app.data[self.key]) - 1) if self.app.data[self.key] else None
+        self.listbox_refresh(select=self.current_index)
+
+    def _validate(self) -> None:
+        seen = set()
+        for item in self.app.data[self.key]:
+            item_id = item.get("id", "")
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", item_id):
+                raise ValueError(f"{self.key}: ID '{item_id}' 只能包含小写字母、数字和连字符。")
+            if item_id in seen:
+                raise ValueError(f"{self.key}: ID '{item_id}' 重复。")
+            seen.add(item_id)
+            for field in ("name", "title", "description", "status"):
+                value = item.get(field)
+                if isinstance(value, dict) and (not value.get("zh", "").strip() or not value.get("en", "").strip()):
+                    raise ValueError(f"{item_id}: {field} 的中英文都需要填写。")
+            if self.key == "projects" and item.get("type") not in {"app", "plugin", "experiment"}:
+                raise ValueError(f"{item_id}: 项目分类无效。")
+            if self.key == "projects" and item.get("cover"):
+                cover = str(item["cover"])
+                if not cover.startswith("assets/") or ".." in cover or not (ROOT / cover).is_file():
+                    raise ValueError(f"{item_id}: 封面必须是网站 assets/ 目录中的现有图片。")
+            if self.key == "projects" and item.get("href"):
+                href = str(item["href"])
+                if not (href.startswith("#") or href.startswith("https://")):
+                    raise ValueError(f"{item_id}: 项目链接应使用板块锚点或 HTTPS 地址。")
+            if self.key == "plugins":
+                for field in ("url", "repository"):
+                    link = str(item.get(field, ""))
+                    if link and not (link.startswith("#") or link.startswith("https://")):
+                        raise ValueError(f"{item_id}: {field} 应使用 HTTPS 地址。")
+            if self.key == "contacts":
+                if item_id not in {"wechat", "qq", "telegram"}:
+                    raise ValueError("联系入口 ID 只支持 wechat、qq、telegram。")
+                icon = str(item.get("icon", ""))
+                if not icon.startswith("assets/icons/social/") or ".." in icon or not (ROOT / icon).is_file():
+                    raise ValueError(f"{item_id}: 图标必须使用网站 assets/icons/social/ 中的文件。")
+                link = str(item.get("url", ""))
+                if link and not link.startswith("https://"):
+                    raise ValueError(f"{item_id}: 联系链接必须使用 HTTPS。")
+        
+    def flush(self):
+        self._read_form_into_item()
+        self._validate()
+        self.listbox_refresh(select=self.current_index)
+
+
+class SiteTextPage(ttk.Frame):
+    def __init__(self, master, app):
+        super().__init__(master)
+        self.app = app
+        self.entries: dict[str, object] = {}
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
+        scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self.form = ttk.Frame(self.canvas, padding=14)
+        self.window_id = self.canvas.create_window((0, 0), window=self.form, anchor="nw")
+        self.form.bind("<Configure>", lambda _event: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(self.window_id, width=event.width))
+        self.form.columnconfigure(1, weight=1)
+        for row, (path, label, kind) in enumerate(SITE_FIELDS):
+            ttk.Label(self.form, text=label).grid(row=row, column=0, sticky="nw", padx=(0, 14), pady=5)
+            value = self._get(path)
+            if kind == "localized" or kind == "localized_text":
+                wrap = ttk.Frame(self.form)
+                wrap.grid(row=row, column=1, sticky="ew", pady=4)
+                wrap.columnconfigure(1, weight=1)
+                wrap.columnconfigure(3, weight=1)
+                for col, lang, caption in ((0, "zh", "中文"), (2, "en", "English")):
+                    ttk.Label(wrap, text=caption).grid(row=0, column=col, sticky="nw", padx=(0, 5))
+                    if kind == "localized_text":
+                        widget = tk.Text(wrap, width=30, height=3, wrap="word", font=("Segoe UI", 9))
+                        widget.grid(row=0, column=col + 1, sticky="ew", padx=(0, 8))
+                        widget.insert("1.0", str((value or {}).get(lang, "")))
+                    else:
+                        variable = StringVar(value=str((value or {}).get(lang, "")))
+                        widget = ttk.Entry(wrap, textvariable=variable)
+                        widget.grid(row=0, column=col + 1, sticky="ew", padx=(0, 8))
+                        self.entries[f"{path}.{lang}"] = variable
+                    if kind == "localized_text":
+                        self.entries[f"{path}.{lang}"] = widget
+            elif kind == "csv":
+                variable = StringVar(value=", ".join(value or []))
+                self.entries[path] = variable
+                ttk.Entry(self.form, textvariable=variable).grid(row=row, column=1, sticky="ew", pady=4)
+            else:
+                variable = StringVar(value=str(value or ""))
+                self.entries[path] = variable
+                ttk.Entry(self.form, textvariable=variable).grid(row=row, column=1, sticky="ew", pady=4)
+
+    def _get(self, path: str):
+        value = self.app.data
+        for key in path.split("."):
+            value = value[key]
+        return value
+
+    def refresh(self):
+        for key, widget in self.entries.items():
+            if key.endswith((".zh", ".en")):
+                value = self._get(key.rsplit(".", 1)[0]).get(key.rsplit(".", 1)[1], "")
+            else:
+                value = self._get(key)
+            if isinstance(widget, tk.Text):
+                widget.delete("1.0", "end")
+                widget.insert("1.0", str(value or ""))
+            elif key.endswith((".zh", ".en")):
+                widget.set(str(value or ""))
+            elif isinstance(value, list):
+                widget.set(", ".join(value))
+            else:
+                widget.set(str(value or ""))
+
+    def flush(self):
+        for key, widget in self.entries.items():
+            if isinstance(widget, tk.Text):
+                value = widget.get("1.0", "end-1c").strip()
+            else:
+                value = widget.get().strip()
+            parts = key.split(".")
+            target = self.app.data
+            for part in parts[:-1]:
+                target = target[part]
+            if parts[-1] in ("zh", "en") and isinstance(target, dict):
+                target[parts[-1]] = value
+            elif key.endswith("interests") or key.endswith("stack"):
+                target[parts[-1]] = [part.strip() for part in value.split(",") if part.strip()]
+            else:
+                target[parts[-1]] = value
+        avatar = str(self.app.data["profile"].get("avatar", ""))
+        if not avatar.startswith("assets/") or ".." in avatar or not (ROOT / avatar).is_file():
+            raise ValueError("头像路径必须指向网站 assets/ 目录中的现有文件。")
+
+
+class EditorApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("VOID STUDIO · 内容编辑器")
+        self.root.geometry("1180x800")
+        self.root.minsize(970, 660)
+        self.data = read_data()
+        self.server: ThreadingHTTPServer | None = None
+        self.pages: list[object] = []
+
+        style = ttk.Style()
+        if "vista" in style.theme_names():
+            style.theme_use("vista")
+        outer = ttk.Frame(root, padding=14)
+        outer.pack(fill="both", expand=True)
+        header = ttk.Frame(outer)
+        header.pack(fill="x", pady=(0, 12))
+        ttk.Label(header, text="VOID STUDIO", font=("Segoe UI", 19, "bold")).pack(side="left")
+        ttk.Label(header, text="网站内容工作台 · 本地编辑，确认后发布", font=("Segoe UI", 10)).pack(side="left", padx=14, pady=(8, 0))
+        self.status = StringVar(value="内容已载入。保存后网页数据会即时更新；发布会推送到 GitHub。")
+
+        toolbar = ttk.Frame(outer)
+        toolbar.pack(fill="x", pady=(0, 10))
+        ttk.Label(toolbar, textvariable=self.status, anchor="w").pack(side="left", fill="x", expand=True)
+        for label, command in (("AI 模板提示词", self.copy_prompt), ("导入 AI ZIP…", self.import_zip), ("预览网站", self.preview), ("保存内容", self.save), ("一键推送 GitHub…", self.push)):
+            ttk.Button(toolbar, text=label, command=command).pack(side="right", padx=(7, 0))
+
+        self.notebook = ttk.Notebook(outer)
+        self.notebook.pack(fill="both", expand=True)
+        for title, definition in COLLECTIONS.items():
+            page = CollectionPage(self.notebook, self, title, definition)
+            self.pages.append(page)
+            self.notebook.add(page, text=title)
+        self.site_page = SiteTextPage(self.notebook, self)
+        self.pages.append(self.site_page)
+        self.notebook.add(self.site_page, text="首页与关于")
+
+    def flush(self):
+        for page in self.pages:
+            page.flush()
+
+    def save(self):
+        try:
+            self.flush()
+            write_data(self.data)
+            self.status.set(f"已保存：{DATA_FILE.relative_to(ROOT)}")
+            return True
+        except Exception as error:
+            messagebox.showerror("无法保存", str(error), parent=self.root)
+            return False
+
+    def copy_prompt(self):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(AI_PROMPT)
+        PROMPT_FILE.write_text(AI_PROMPT, encoding="utf-8")
+        self.status.set(f"AI ZIP 规范已复制，并保存到 {PROMPT_FILE.relative_to(ROOT)}")
+        messagebox.showinfo("提示词已复制", "已复制到剪贴板。粘贴到其他 AI 后，让它按规范返回 ZIP 文件。", parent=self.root)
+
+    def import_zip(self):
+        path = filedialog.askopenfilename(title="选择 AI 生成的 VOID STUDIO ZIP", filetypes=[("ZIP 文件", "*.zip")])
+        if not path:
+            return
+        try:
+            self.flush()
+            result = self._read_template_zip(Path(path))
+            target = result["target"]
+            if target == "siteText":
+                summary = "将更新首页 / 关于文案"
+            else:
+                summary = f"将导入 {len(result['items'])} 条内容到 {target}"
+            if result["assets"]:
+                summary += f"，并添加 {len(result['assets'])} 张图片"
+            if not messagebox.askyesno("确认导入 ZIP", summary + "。压缩包内只会处理规范的 JSON 和图片文件。继续吗？", parent=self.root):
+                return
+            self._apply_template(result)
+            write_data(self.data)
+            for page in self.pages:
+                if isinstance(page, CollectionPage) and page.key == target:
+                    page.listbox_refresh()
+                elif isinstance(page, SiteTextPage) and target == "siteText":
+                    self.data = read_data()
+                    page.refresh()
+            self.status.set("AI 模板 ZIP 已导入并保存。")
+            messagebox.showinfo("导入完成", "内容已加入网站数据。点击“预览网站”检查，或“一键推送 GitHub”发布。", parent=self.root)
+        except Exception as error:
+            messagebox.showerror("导入失败", str(error), parent=self.root)
+
+    def _read_template_zip(self, path: Path) -> dict:
+        if path.stat().st_size > MAX_ZIP_SIZE:
+            raise ValueError("ZIP 大于 50 MB。请压缩图片后再导入。")
+        with zipfile.ZipFile(path) as archive:
+            entries = archive.infolist()
+            if len(entries) > MAX_ZIP_FILES:
+                raise ValueError("ZIP 文件数量超过 300 个。")
+            manifest_info = next((entry for entry in entries if entry.filename == "void-studio-template.json"), None)
+            if manifest_info is None:
+                raise ValueError("ZIP 根目录缺少 void-studio-template.json。")
+            total_size = sum(entry.file_size for entry in entries)
+            if total_size > MAX_UNPACKED_SIZE:
+                raise ValueError("ZIP 解压后超过 100 MB。")
+            manifest = json.loads(archive.read(manifest_info).decode("utf-8-sig"))
+            if manifest.get("format") != "void-studio-template" or manifest.get("schemaVersion") != 1:
+                raise ValueError("模板标记或 schemaVersion 不正确。请用编辑器中的 AI 提示词生成 ZIP。")
+            target = manifest.get("target")
+            if target not in {"projects", "plugins", "laboratory", "contacts", "siteText"}:
+                raise ValueError("模板 target 无效。")
+            assets = []
+            names = set()
+            for entry in entries:
+                if entry.is_dir() or entry.filename == "void-studio-template.json":
+                    continue
+                member = PurePosixPath(entry.filename)
+                if member.is_absolute() or ".." in member.parts or "\\" in entry.filename:
+                    raise ValueError(f"ZIP 路径不安全：{entry.filename}")
+                mode = entry.external_attr >> 16
+                if mode and (mode & 0o170000) == 0o120000:
+                    raise ValueError("ZIP 中不允许符号链接。")
+                if not entry.filename.startswith("assets/images/") or Path(entry.filename).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+                    raise ValueError(f"只允许 assets/images/ 下的 PNG/JPG/WebP/GIF 图片：{entry.filename}")
+                if entry.filename in names:
+                    raise ValueError(f"ZIP 内有重复文件：{entry.filename}")
+                names.add(entry.filename)
+                destination = (ROOT / Path(*member.parts)).resolve()
+                if ROOT.resolve() not in destination.parents:
+                    raise ValueError(f"ZIP 路径越界：{entry.filename}")
+                if destination.exists():
+                    raise ValueError(f"图片已存在：{entry.filename}。请在 ZIP 中为图片换一个唯一文件名。")
+                assets.append((entry.filename, archive.read(entry)))
+            if target == "siteText":
+                patch = manifest.get("patch")
+                if not isinstance(patch, dict) or set(patch) - {"profile", "sectionText", "about"}:
+                    raise ValueError("siteText 模板只能修改 profile、sectionText 或 about。")
+                self._validate_text_patch(patch)
+                return {"target": target, "patch": patch, "assets": assets}
+            items = manifest.get("items")
+            if not isinstance(items, list) or not items:
+                raise ValueError("items 必须是非空数组。")
+            for item in items:
+                self._validate_template_item(target, item, names)
+            return {"target": target, "items": items, "assets": assets}
+
+    def _validate_localized(self, value, field: str):
+        if not isinstance(value, dict) or not isinstance(value.get("zh"), str) or not isinstance(value.get("en"), str):
+            raise ValueError(f"{field} 必须同时提供 zh 和 en 文本。")
+
+    def _validate_template_item(self, target: str, item: dict, asset_names: set[str]):
+        if not isinstance(item, dict) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", str(item.get("id", ""))):
+            raise ValueError("每条内容都需要合法的小写英文 ID（字母、数字和连字符）。")
+        localized_fields = {"projects": ("name", "description", "status"), "plugins": ("name", "description"), "laboratory": ("title", "description", "status"), "contacts": ("name",)}[target]
+        for field in localized_fields:
+            self._validate_localized(item.get(field), field)
+        if target == "projects":
+            if item.get("type") not in {"app", "plugin", "experiment"}:
+                raise ValueError("项目 type 只能是 app、plugin 或 experiment。")
+            if not isinstance(item.get("tags", []), list):
+                raise ValueError("项目 tags 必须是数组。")
+            cover = item.get("cover", "")
+            if cover:
+                if not str(cover).startswith("assets/images/") or ".." in str(cover) or "\\" in str(cover):
+                    raise ValueError("cover 必须指向 assets/images/ 下的图片。")
+                if cover not in asset_names and not (ROOT / cover).is_file():
+                    raise ValueError(f"cover 图片未包含在 ZIP 中，也不在网站目录：{cover}")
+            link = str(item.get("href", ""))
+            if link and not (link.startswith("#") or link.startswith("https://")):
+                raise ValueError("项目 href 必须是板块锚点或 HTTPS 地址。")
+        elif target == "plugins":
+            if not isinstance(item.get("platforms", []), list):
+                raise ValueError("platforms 必须是数组。")
+            for field in ("url", "repository"):
+                link = str(item.get(field, ""))
+                if link and not (link.startswith("#") or link.startswith("https://")):
+                    raise ValueError(f"{field} 必须是板块锚点或 HTTPS 地址。")
+        elif target == "contacts":
+            if item.get("id") not in {"wechat", "qq", "telegram"}:
+                raise ValueError("联系入口 id 只支持 wechat、qq、telegram。")
+            icon = str(item.get("icon", ""))
+            if not icon.startswith("assets/icons/social/") or ".." in icon or not (ROOT / icon).is_file():
+                raise ValueError("联系入口 icon 必须使用已有的 assets/icons/social/ 图标。")
+            if item.get("id") != "wechat" and item.get("url") and not str(item["url"]).startswith("https://"):
+                raise ValueError("联系入口链接必须使用 HTTPS。")
+
+    def _validate_text_patch(self, value: dict):
+        allowed = {"profile": {"eyebrow", "title", "description", "status", "featureTitle", "featureDescription"}, "sectionText": {"projectsTitle", "projectsDescription", "pluginsTitle", "pluginsDescription", "laboratoryTitle", "contactTitle", "contactDescription", "aboutTitle", "aboutDescription"}, "about": {"title", "description", "interests", "stack"}}
+        for group, fields in value.items():
+            if not isinstance(value[group], dict) or set(value[group]) - allowed[group]:
+                raise ValueError(f"siteText 的 {group} 含有不支持的字段。")
+            for key, field_value in value[group].items():
+                if key in {"interests", "stack"}:
+                    if not isinstance(field_value, list) or not all(isinstance(item, str) for item in field_value):
+                        raise ValueError(f"{group}.{key} 必须是字符串数组。")
+                else:
+                    self._validate_localized(field_value, f"{group}.{key}")
+
+    def _apply_template(self, result: dict):
+        for filename, content in result["assets"]:
+            destination = ROOT / Path(*PurePosixPath(filename).parts)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
+        target = result["target"]
+        if target == "siteText":
+            self._merge_dict(self.data, result["patch"])
+            return
+        existing = self.data[target]
+        indexes = {item["id"]: index for index, item in enumerate(existing)}
+        for item in result["items"]:
+            if item["id"] in indexes:
+                existing[indexes[item["id"]]] = item
+            else:
+                existing.append(item)
+
+    @staticmethod
+    def _merge_dict(destination: dict, patch: dict):
+        for key, value in patch.items():
+            if isinstance(value, dict) and isinstance(destination.get(key), dict):
+                EditorApp._merge_dict(destination[key], value)
+            else:
+                destination[key] = value
+
+    def preview(self):
+        if not self.save():
+            return
+        if self.server is None:
+            handler = lambda *args, **kwargs: SimpleHTTPRequestHandler(*args, directory=str(ROOT), **kwargs)
+            self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{self.server.server_port}/"
+        webbrowser.open(url)
+        self.status.set(f"预览已打开：{url}")
+
+    def push(self):
+        if not self.save():
+            return
+        add_paths = ["README.md", "index.html", "css", "js", "data", "assets", "versions", ".github", "tools", "Start VOID Studio Editor.bat"]
+        add_result = subprocess.run(["git", "add", "--", *add_paths], cwd=ROOT, capture_output=True, text=True)
+        if add_result.returncode:
+            messagebox.showerror("Git 添加失败", add_result.stderr or add_result.stdout, parent=self.root)
+            return
+        changed = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        if not changed:
+            self.status.set("没有未提交的站点更改。")
+            messagebox.showinfo("无需推送", "当前没有待发布的更改。", parent=self.root)
+            return
+        files = changed.splitlines()
+        preview = "\n".join(files[:18]) + (f"\n…还有 {len(files) - 18} 个文件" if len(files) > 18 else "")
+        if not messagebox.askyesno("确认发布到 GitHub", f"将提交并推送 {len(files)} 个文件到当前 GitHub 仓库：\n\n{preview}\n\n确认发布吗？", parent=self.root):
+            return
+        commit = subprocess.run(["git", "commit", "-m", "Update VOID STUDIO content"], cwd=ROOT, capture_output=True, text=True)
+        if commit.returncode:
+            messagebox.showerror("Git 提交失败", commit.stderr or commit.stdout, parent=self.root)
+            return
+        push = subprocess.run(["git", "push", "origin", "main"], cwd=ROOT, capture_output=True, text=True)
+        if push.returncode:
+            messagebox.showerror("推送失败", push.stderr or push.stdout, parent=self.root)
+            return
+        self.status.set("GitHub 推送成功。Pages 会自动开始部署。")
+        messagebox.showinfo("发布完成", "网站内容已推送到 GitHub。GitHub Pages 将自动部署这次更新。", parent=self.root)
+
+
+def main():
+    root = tk.Tk()
+    try:
+        EditorApp(root)
+    except Exception as error:
+        messagebox.showerror("VOID STUDIO Editor", f"无法打开编辑器：\n{error}", parent=root)
+        root.destroy()
+        return
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
