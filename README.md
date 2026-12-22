@@ -27,7 +27,7 @@ The language, theme, and glass mode preferences are stored locally when browser 
 
 ## Background scenes
 
-The backdrop is fixed behind the page, so it stays still while the content scrolls. Use the round background button in the header to switch between the ice scene and a slow aurora, or import an image, GIF, or video. Imported media is stored locally in IndexedDB when supported, never uploaded; videos keep their audio track and expose a sound toggle. Imported images and videos fill the viewport with `object-fit: cover`, keeping their aspect ratio and avoiding letterbox bars. This can crop the edges of images whose aspect ratio differs from the screen. To use a WallpaperGlass `.pkg`, export its original image or video from WallpaperGlass first, then import that media here.
+The backdrop is fixed behind the page, so it stays still while the content scrolls. Version 1.7 uses the blue floral portrait artwork in `assets/images/backgrounds/default-artwork.webp` as its default background. Use the round background button in the header to switch to the ice scene or a slow aurora, or import an image, GIF, or video. Imported media is stored locally in IndexedDB when supported, never uploaded; videos keep their audio track and expose a sound toggle. Imported images and videos fill the viewport with `object-fit: cover`, keeping their aspect ratio and avoiding letterbox bars. This can crop the edges of images whose aspect ratio differs from the screen. To use a WallpaperGlass `.pkg`, export its original image or video from WallpaperGlass first, then import that media here.
 
 The Contact section adds WeChat, QQ, and Telegram cards above Selected Projects. WeChat copies `zombie-master`; QQ opens the Qzone profile for `3633285102`; Telegram opens the public username `@zombiemaster2`. Social marks are local SVG assets from Simple Icons under `assets/icons/social/`.
 
@@ -36,6 +36,8 @@ The header order is Home, Contact, Projects, Plugins, Laboratory, and About. The
 Version 1.5 makes the header links more transparent and adds a thin raised lens edge with a small upper specular highlight for a water-drop glass appearance.
 
 Version 1.6 unifies per-surface pointer translation and adds a persistent 0–10 follow-strength slider inside the backdrop/settings menu. Project filter changes use a per-card Web Animations pop/reflow sequence so every visible card participates.
+
+Version 1.7 adds the optimized blue floral portrait artwork as the default fixed full-screen backdrop and adds an option to restore it from the background menu.
 
 ### WallpaperGlass `.pkg` feasibility
 

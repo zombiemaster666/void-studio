@@ -25,4 +25,5 @@ html[data-theme="dark"]{--panel:rgba(21,43,59,.15);--panel-strong:rgba(22,48,67,
 @media(prefers-reduced-motion:reduce){.backdrop-aurora{animation:none!important}}
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.glass{background:rgba(238,249,255,.82)}html[data-glass="clear"] .glass{background:rgba(238,249,255,.68)}}
 #backdropImage,#backdropVideo{display:block;position:absolute;inset:0;width:100vw;height:100vh;min-width:100%;min-height:100%;object-fit:cover!important;object-position:50% 50%!important;opacity:0;transition:opacity .45s;pointer-events:none}#backdropImage{z-index:1}#backdropVideo{z-index:2;filter:none}.backdrop-wall[data-backdrop="image"] #backdropImage{opacity:.9}.backdrop-wall[data-backdrop="video"] #backdropVideo{opacity:.9}.backdrop-wall[data-backdrop="video"]::after{background:rgba(225,242,249,.12)}
+.backdrop-wall[data-backdrop="artwork"] #backdropImage{opacity:.9}
 .backdrop-menu .backdrop-help{display:block;padding:8px 10px 5px;line-height:1.6;white-space:normal;color:var(--muted);font-size:9px}
