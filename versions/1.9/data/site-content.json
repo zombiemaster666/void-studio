@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "eyebrow": { "zh": "个人数字实验室 · 始于 2026", "en": "PERSONAL DIGITAL LAB · EST. 2026" },
+    "title": { "zh": "Ideas into|Reality.", "en": "Ideas into|Reality." },
+    "description": {
+      "zh": "这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。",
+      "en": "A space for independent software, code plugins, automation tools, and technical experiments that are always evolving."
+    },
+    "status": { "zh": "持续创造中", "en": "Always creating" },
+    "featureTitle": { "zh": "ZombieMaster", "en": "ZombieMaster" },
+    "featureDescription": { "zh": "Build small. Think beyond.", "en": "Build small. Think beyond." },
+    "avatar": "assets/images/avatar/portrait.jpg"
+  },
+  "sectionText": {
+    "projectsTitle": { "zh": "项目", "en": "Projects" },
+    "projectsDescription": { "zh": "一些正在构建、持续打磨的数字作品。", "en": "A collection of things being built and refined." },
+    "pluginsTitle": { "zh": "插件与工具", "en": "Plugins & tools" },
+    "pluginsDescription": { "zh": "小而专注的扩展，让现有软件和工作流变得更顺手。", "en": "Small, focused extensions that make existing software and workflows better." },
+    "laboratoryTitle": { "zh": "实验室动态", "en": "Lab activity" },
+    "contactTitle": { "zh": "联系作者", "en": "Contact the author" },
+    "contactDescription": { "zh": "通过你常用的平台找到我。", "en": "Find me on your preferred platform." },
+    "aboutTitle": { "zh": "Curiosity. Craft. Code.", "en": "Curiosity. Craft. Code." },
+    "aboutDescription": {
+      "zh": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
+      "en": "A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations."
+    }
+  },
+  "projects": [
+    {
+      "id": "openclaw-companion",
+      "name": { "zh": "OpenClaw Companion", "en": "OpenClaw Companion" },
+      "description": { "zh": "个人智能助手界面与本地自动化工作流研究。", "en": "A personal AI companion interface and local automation workflow study." },
+      "type": "app", "status": { "zh": "开发中", "en": "In development" },
+      "tags": ["Python", "AI", "Desktop"], "featured": true, "href": "#about", "linkLabel": "EXPLORE PROJECT ↗"
+    },
+    {
+      "id": "scrollflow",
+      "name": { "zh": "ScrollFlow", "en": "ScrollFlow" },
+      "description": { "zh": "让系统滚动更细腻自然的交互实验。", "en": "An interaction experiment for smoother system-wide scrolling." },
+      "type": "plugin", "status": { "zh": "测试版", "en": "Beta" },
+      "tags": ["Windows", "C++"], "featured": false, "href": "#plugins", "linkLabel": "VIEW DETAILS ↗"
+    },
+    {
+      "id": "glassdesk",
+      "name": { "zh": "GlassDesk", "en": "GlassDesk" },
+      "description": { "zh": "面向桌面的轻量玻璃质感 UI 概念。", "en": "A lightweight glass-inspired desktop UI concept." },
+      "type": "app", "status": { "zh": "概念设计", "en": "Concept" },
+      "tags": ["UI", "Web"], "featured": false, "href": "#lab", "linkLabel": "VIEW DETAILS ↗"
+    },
+    {
+      "id": "model-api-playground",
+      "name": { "zh": "Model API Playground", "en": "Model API Playground" },
+      "description": { "zh": "多模型 API 接入、调用体验与成本观察实验。", "en": "Experiments with multi-model APIs, usage experience and cost tracking." },
+      "type": "experiment", "status": { "zh": "实验中", "en": "Experimental" },
+      "tags": ["API", "LLM", "Research"], "featured": false, "href": "#lab", "linkLabel": "OPEN LAB NOTE ↗"
+    },
+    {
+      "id": "file-toolkit",
+      "name": { "zh": "File Toolkit", "en": "File Toolkit" },
+      "description": { "zh": "日常文件处理与效率增强工具集合。", "en": "A collection of everyday file utilities and productivity tools." },
+      "type": "plugin", "status": { "zh": "计划中", "en": "Planned" },
+      "tags": ["Utility", "Windows"], "featured": false, "href": "#plugins", "linkLabel": "VIEW DETAILS ↗"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "scrollflow-plugin",
+      "name": { "zh": "ScrollFlow", "en": "ScrollFlow" },
+      "description": { "zh": "让系统滚动更细腻自然的交互实验。", "en": "An interaction experiment for smoother system-wide scrolling." },
+      "platforms": ["Windows"], "version": "Beta", "url": "#projects", "repository": ""
+    },
+    {
+      "id": "file-toolkit-plugin",
+      "name": { "zh": "File Toolkit", "en": "File Toolkit" },
+      "description": { "zh": "日常文件处理与效率增强工具集合。", "en": "A collection of everyday file utilities and productivity tools." },
+      "platforms": ["Windows"], "version": "Planned", "url": "#projects", "repository": ""
+    }
+  ],
+  "laboratory": [
+    {
+      "id": "liquid-ui-study", "title": { "zh": "Liquid UI Study", "en": "Liquid UI Study" },
+      "description": { "zh": "研究玻璃材质与响应式卡片布局", "en": "Exploring glass materials and responsive card layouts" },
+      "status": { "zh": "进行中", "en": "In progress" }
+    },
+    {
+      "id": "api-playground", "title": { "zh": "API Playground", "en": "API Playground" },
+      "description": { "zh": "整理模型接口与调用方案", "en": "Mapping model APIs and integration options" },
+      "status": { "zh": "计划中", "en": "Planned" }
+    },
+    {
+      "id": "scrollflow-research", "title": { "zh": "ScrollFlow", "en": "ScrollFlow" },
+      "description": { "zh": "交互原型与全局滚动测试", "en": "Interaction prototype and global scroll tests" },
+      "status": { "zh": "研究中", "en": "Researching" }
+    }
+  ],
+  "about": {
+    "title": { "zh": "Curiosity. Craft. Code.", "en": "Curiosity. Craft. Code." },
+    "description": {
+      "zh": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
+      "en": "A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations."
+    },
+    "interests": ["AI", "Creative coding", "Desktop tools"],
+    "stack": ["Python", "JavaScript", "C++"]
+  },
+  "contacts": [
+    { "id": "wechat", "name": { "zh": "微信", "en": "WeChat" }, "handle": "zombie-master", "url": "", "icon": "assets/icons/social/wechat.svg" },
+    { "id": "qq", "name": { "zh": "QQ", "en": "QQ" }, "handle": "3633285102", "url": "https://user.qzone.qq.com/3633285102", "icon": "assets/icons/social/qq.svg" },
+    { "id": "telegram", "name": { "zh": "Telegram", "en": "Telegram" }, "handle": "@zombiemaster2", "url": "https://t.me/zombiemaster2", "icon": "assets/icons/social/telegram.svg" }
+  ],
+  "defaults": {
+    "language": "zh",
+    "theme": "light",
+    "glass": "frosted",
+    "wallpaper": "artwork",
+    "wallpaperAsset": "assets/images/backgrounds/default-artwork.webp",
+    "motionStrength": 4
+  }
+}

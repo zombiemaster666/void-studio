@@ -1,0 +1,23 @@
+#projectGrid .project{min-height:var(--project-card-min,358px);cursor:pointer;overflow:hidden;transition:translate .54s cubic-bezier(.18,.86,.28,1.22),min-height .48s cubic-bezier(.2,.82,.25,1.18),border-color .3s,box-shadow .3s}
+#projectGrid .project.featured,#projectGrid .project.wide{min-height:var(--project-card-wide-min,432px);grid-row:auto}
+#projectGrid .project:hover{border-color:rgba(255,255,255,.86)}
+.project-expand{position:relative;z-index:2;display:inline-flex;align-items:center;gap:12px;align-self:flex-start;margin-top:auto;padding:9px 12px;border:1px solid rgba(255,255,255,.62);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.56),rgba(213,242,253,.22));color:var(--accent);font:700 10px var(--mono);letter-spacing:.035em;cursor:pointer;transition:translate .24s cubic-bezier(.2,.9,.25,1.25),background .2s,box-shadow .2s}
+.project-expand:hover{translate:0 -2px;background:rgba(255,255,255,.7);box-shadow:0 7px 20px rgba(60,126,153,.13)}
+.project-expand:focus-visible,.project-detail-links a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.project-expand span{font-size:14px;line-height:10px}
+.project-details[hidden]{display:none!important}
+.project-details{display:grid;grid-template-columns:minmax(230px,.88fr) minmax(280px,1.12fr);gap:clamp(18px,3vw,42px);align-items:start;margin-top:22px;padding-top:22px;border-top:1px solid var(--line);cursor:default}
+.project-detail-cover{display:grid;place-items:center;min-width:0;min-height:240px;aspect-ratio:4/3;overflow:hidden;border:1px solid rgba(255,255,255,.68);border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(183,224,242,.17));box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 12px 34px rgba(68,119,145,.1)}
+.project-detail-cover img{display:block;width:100%;height:100%;object-fit:contain}
+.project-cover-fallback{padding:24px;color:var(--accent);font-size:clamp(24px,4vw,44px);font-weight:700;text-align:center}
+.project-detail-copy{min-width:0}.project-detail-copy h4{margin:2px 0 9px;font-size:14px;letter-spacing:.02em}.project-detail-copy>p{margin:0;color:var(--text);font-size:13px;line-height:1.75;white-space:pre-line}
+.project-detail-features{margin-top:18px}.project-detail-features h4{margin-bottom:8px}.project-detail-features ul{display:grid;gap:7px;margin:0;padding-left:19px;color:var(--muted);font-size:12px;line-height:1.6}
+.project-detail-links{display:flex;flex-wrap:wrap;align-items:center;gap:9px 15px;margin-top:20px}.project-detail-link{color:var(--accent);font-size:11px;font-weight:700}.project-download{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid rgba(255,255,255,.78);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(191,230,246,.42));box-shadow:0 6px 18px rgba(58,121,151,.12);color:var(--accent);font-size:11px;font-weight:800;text-decoration:none;transition:translate .2s,box-shadow .2s}
+.project-download:hover{translate:0 -2px;box-shadow:0 10px 23px rgba(58,121,151,.19)}
+#projectGrid .project.expanded{grid-column:1/-1!important;grid-row:auto!important;min-height:0;padding:clamp(20px,3vw,34px);cursor:default}
+#projectGrid .project.expanded .project-art{height:clamp(180px,26vw,330px);min-height:0;flex:none}
+#projectGrid .project.expanded .project-cover{object-fit:contain}
+@media(max-width:1050px){#projectGrid .project{min-height:var(--project-card-min,358px)}#projectGrid .project.featured,#projectGrid .project.wide{min-height:var(--project-card-wide-min,432px)}}
+@media(max-width:680px){#projectGrid .project,#projectGrid .project.featured,#projectGrid .project.wide{min-height:var(--project-card-mobile-min,288px)}#projectGrid .project.featured{grid-column:span 2}#projectGrid .project.expanded{grid-column:1/-1!important;min-height:0}.project-details{grid-template-columns:1fr;gap:17px;margin-top:17px;padding-top:17px}.project-detail-cover{min-height:190px;max-height:48vh}.project-detail-copy>p{font-size:12px}}
+@media(max-width:390px){#projectGrid .project,#projectGrid .project.featured,#projectGrid .project.wide{grid-column:span 1;min-height:var(--project-card-mobile-min,288px)}#projectGrid .project.expanded{grid-column:1/-1!important}}
+@media(prefers-reduced-motion:reduce){#projectGrid .project,.project-expand,.project-download{transition:none!important}}

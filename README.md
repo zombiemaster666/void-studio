@@ -20,9 +20,11 @@ On Windows, double-click `Start VOID Studio Editor.bat`. The editor uses Python'
 - **AI 模板提示词** copies the ZIP format instructions and saves a copy to `tools/AI_TEMPLATE_PROMPT.md`.
 - **导入 AI ZIP** validates `void-studio-template.json` and optional raster images before merging them into the selected content section. It does not run scripts from the ZIP.
 - **预览网站** saves the current content, starts a local preview server, and opens the site in your browser.
-- **一键推送 GitHub** saves changes, shows the staged file list, asks for confirmation, then commits and pushes to the configured `origin/main`. GitHub authentication must already be available on this computer.
+- **一键推送 GitHub** saves changes, shows the staged file list, asks for confirmation, then commits and pushes to the configured `origin/main`. The editor locates and caches the Git executable for this checkout so desktop launchers work even when Git is missing from their PATH. It also retries already-created local commits after a previous push failure. Use **查看推送日志** to inspect Git output at `work/void-studio-editor.log`.
+- **启动设置** controls defaults for new visitors: Chinese or English, light or dark theme, frosted or clear glass, default wallpaper, panel follow strength, entry bounce, card shape and overall project card size. Select a local audio file to copy it to `assets/audio/`, or enter an HTTPS audio URL; you can choose whether the site attempts playback on load. Browsers may require the visitor to click the music button first.
+- Project cards open by clicking the card itself. The compact expanded panel shows the project image on the left, its description, and an optional direct ZIP download; it stays within the bento grid instead of spanning the full page. The **AI 模板提示词** describes nested project download ZIPs under `assets/downloads/<project-id>/`; the importer validates and copies them without opening or running their contents. GitHub Pages serves these as public downloads, so include only files you intend to publish.
 
-The version 1.7 site snapshot is preserved. The next editor-backed site release is recorded under `versions/1.8`.
+Earlier version snapshots are preserved. Version 1.11 adds global project card sizing, compact click-to-expand cards, and configurable background music.
 
 ## Replace the avatar
 
@@ -35,7 +37,7 @@ The hero portrait area is a designed placeholder in `index.html` (`.avatar-frame
 - `css/polish.css`: liquid glass, theme tuning, avatar frame, and wide screen refinements
 - `js/main.js`: language, theme, glass, filtering, navigation, and pointer interactions
 
-The language, theme, and glass mode preferences are stored locally when browser storage is available. Controls still work when storage access is unavailable.
+The language, theme, glass mode, wallpaper choice, and panel follow strength are stored locally when browser storage is available. A visitor's saved choices take priority over the defaults in `data/site-content.json`; new visitors start with those configured defaults. Controls still work when storage access is unavailable.
 
 ## Background scenes
 
