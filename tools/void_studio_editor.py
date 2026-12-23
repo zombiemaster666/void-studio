@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import filecmp
 import os
 import re
 import shutil
@@ -68,7 +69,28 @@ def run_git(*args: str) -> subprocess.CompletedProcess[str]:
         return result
     command = [executable, *args]
     try:
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        env = os.environ.copy()
+        # Git's http.proxy setting is used by Git itself, but credential helpers
+        # such as GitHub CLI refresh OAuth tokens in a separate process and may
+        # not read Git's config. Pass the repository proxy through standard
+        # proxy environment variables so token refresh follows the same route.
+        try:
+            proxy_result = subprocess.run(
+                [executable, "config", "--get", "http.proxy"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+            )
+            git_proxy = proxy_result.stdout.strip() if proxy_result.returncode == 0 else ""
+        except (OSError, subprocess.TimeoutExpired):
+            git_proxy = ""
+        if git_proxy:
+            for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+                env[name] = git_proxy
+        result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         output = (result.stdout or "") + (result.stderr or "")
         code = result.returncode
     except subprocess.TimeoutExpired as error:
@@ -362,12 +384,25 @@ class CollectionPage(ttk.Frame):
         project_id = self.vars.get("id").get().strip() if self.vars.get("id") else "project"
         slug = re.sub(r"[^a-z0-9-]+", "-", project_id.lower()).strip("-") or "project"
         destination_dir = ROOT / "assets" / "downloads" / slug
-        destination_dir.mkdir(parents=True, exist_ok=True)
-        destination = destination_dir / f"{slug}-project.zip"
-        if destination.exists() and destination.read_bytes() != selected.read_bytes():
-            destination = destination_dir / f"{slug}-project-{selected.stat().st_size}.zip"
-        if selected != destination.resolve() and not destination.exists():
-            shutil.copy2(selected, destination)
+        try:
+            destination_dir.mkdir(parents=True, exist_ok=True)
+            destination = destination_dir / f"{slug}-project.zip"
+            if selected != destination.resolve():
+                if destination.exists() and not filecmp.cmp(selected, destination, shallow=False):
+                    index = 2
+                    while True:
+                        candidate = destination_dir / f"{slug}-project-{index}.zip"
+                        if not candidate.exists() or filecmp.cmp(selected, candidate, shallow=False):
+                            destination = candidate
+                            break
+                        index += 1
+                if not destination.exists():
+                    shutil.copy2(selected, destination)
+            if not destination.is_file() or not filecmp.cmp(selected, destination, shallow=False):
+                raise OSError("复制后的文件与所选 ZIP 不一致。")
+        except OSError as error:
+            messagebox.showerror("项目 ZIP 添加失败", f"无法复制项目 ZIP：\n{error}", parent=self)
+            return
         variable.set(destination.relative_to(ROOT).as_posix())
 
     def _select(self, _event=None):
