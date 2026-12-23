@@ -67,41 +67,6 @@
   },
   "projects": [
     {
-      "id": "openclaw-companion",
-      "name": {
-        "zh": "OpenClaw Companion",
-        "en": "OpenClaw Companion"
-      },
-      "description": {
-        "zh": "个人智能助手界面与本地自动化工作流研究。",
-        "en": "A personal AI companion interface and local automation workflow study."
-      },
-      "type": "app",
-      "status": {
-        "zh": "开发中",
-        "en": "In development"
-      },
-      "tags": [
-        "Python",
-        "AI",
-        "Desktop"
-      ],
-      "featured": true,
-      "href": "#about",
-      "linkLabel": "EXPLORE PROJECT ↗",
-      "cover": "",
-      "details": {
-        "zh": "",
-        "en": ""
-      },
-      "features": {
-        "zh": [],
-        "en": []
-      },
-      "repository": "",
-      "downloadUrl": ""
-    },
-    {
       "id": "scrollflow",
       "name": {
         "zh": "ScrollFlow",
@@ -122,7 +87,22 @@
       ],
       "featured": false,
       "href": "#plugins",
-      "linkLabel": "VIEW DETAILS ↗"
+      "linkLabel": "VIEW DETAILS ↗",
+      "details": {
+        "zh": "",
+        "en": ""
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "updates": {
+        "zh": [],
+        "en": []
+      },
+      "repository": "",
+      "downloadUrl": "",
+      "cover": ""
     },
     {
       "id": "glassdesk",
@@ -245,33 +225,43 @@
         "en": "Battery Guard"
       },
       "description": {
-        "zh": "监控电源适配器与电池电量，拔电、低电、恢复供电时通过 QQ 机器人推送到手机。",
-        "en": "Watches the power adapter and battery level, pushing unplug, low-battery and restore alerts to your phone through the QQ Bot API."
+        "zh": "Windows 电源状态守护工具，监测电源插拔与剩余电量，并通过 QQ 机器人向手机发送断电、低电和供电恢复提醒。",
+        "en": "A Windows power monitor that tracks adapter and battery changes, then sends unplug, low-battery, and power-restored alerts to your phone through a QQ bot."
       },
       "details": {
-        "zh": "一个只用 Windows 自带 PowerShell 与 CIM 接口实现的轻量电源监控脚本，不依赖第三方库。每分钟由计划任务触发一次：读取是否接电与当前电量，和上一次状态比对，只在「刚拔电 / 刚插电 / 到达播报间隔 / 电量跌破阈值」这几种情况才推送，因此不会刷屏。低电量提醒只发一次，接上电源后自动重置。可选配置为低于某个电量时自动休眠，避免直接断电丢进度；也可联动省电模式，拔电自动进入、插电自动退出。所有阈值与间隔都在配置文件里改，无需改动代码。",
-        "en": "A lightweight power monitor built only on the PowerShell and CIM interfaces that ship with Windows, with no third-party dependencies. It runs once a minute from the Task Scheduler: it reads AC state and charge level, compares them with the previous snapshot, and only pushes when the adapter is unplugged, restored, the reporting interval elapses, or the charge drops below the configured threshold, so it never spams. The low-battery notice fires once and resets when power returns. Optional auto-hibernate below a chosen level protects unsaved work from a hard cutoff, and an optional power-saver hook can engage on battery and release on AC. Every threshold and interval lives in the config file, so no code changes are needed."
+        "zh": "断电守护使用 Windows 自带的 PowerShell 和 CIM 接口读取电源连接状态与电池电量，不需要安装第三方依赖。计划任务每分钟检查一次，并将本次状态与上次记录进行比较；只有检测到拔掉电源、重新接电、达到电量播报间隔或电量低于提醒阈值时才发送通知，减少重复消息。低电量提醒每轮供电状态只发送一次，接通电源后自动重置。还可以在配置文件中启用低电量自动休眠，以及拔电时启用、接电时退出省电模式。电量阈值、播报间隔和可选动作均可在配置文件中调整。脚本静默运行，并通过状态文件与单实例锁避免计划任务重复触发时重复处理。",
+        "en": "Battery Guard uses the PowerShell and CIM interfaces built into Windows to read AC connection state and battery charge, with no third-party dependencies to install. A scheduled task checks once per minute and compares the current reading with the previous snapshot. It sends a notification when AC is disconnected or restored, when the reporting interval is reached, or when charge falls below the configured threshold, which helps avoid repeated messages. The low-battery alert is sent once per power cycle and resets after AC is restored. Optional settings can hibernate the computer below a chosen charge level and enable or release power saver mode when switching between battery and AC. Thresholds, reporting intervals, and optional actions are configured in a file. The script runs silently and uses a state file and single-instance lock to avoid duplicate handling when scheduled runs overlap."
       },
       "features": {
         "zh": [
-          "拔掉电源立即推送，附剩余电量",
-          "电池供电期间按设定间隔播报电量",
-          "重新插电推送恢复提醒并停止播报",
-          "低电量只提醒一次，插电后自动重置",
-          "可选：低于阈值自动休眠，避免硬断电",
-          "可选：联动省电模式，拔电进入、插电退出",
-          "状态存文件加单实例锁，反复触发不重复推送",
-          "静默运行，不闪窗、不写注册表、不装服务"
+          "检测拔掉电源并立即推送通知，附带当前剩余电量",
+          "电池供电期间按可配置的时间间隔播报电量",
+          "检测重新接电并发送恢复提醒，随后停止电量播报",
+          "电量低于阈值时提醒一次，接电后自动重置提醒状态",
+          "可选：低于指定电量时自动休眠",
+          "可选：拔电时启用省电模式，接电时自动退出",
+          "通过状态记录与单实例锁避免计划任务重复执行",
+          "使用 Windows 内置 PowerShell/CIM，静默运行且无需安装第三方依赖"
         ],
         "en": [
-          "Instant alert when the adapter is unplugged, with remaining charge",
-          "Periodic charge reports at a configurable interval on battery",
-          "Restore notice when power returns, then reports stop",
-          "One-shot low-battery notice that resets when plugged back in",
-          "Optional auto-hibernate below a threshold to avoid a hard cutoff",
-          "Optional power-saver hook engaged on battery, released on AC",
-          "State file plus single-instance lock, so retries never double-send",
-          "Runs silently: no console flashes, no registry writes, no services"
+          "Instant unplug alert with the current remaining battery charge",
+          "Configurable periodic charge reports while running on battery",
+          "Power-restored alert when AC is reconnected, then charge reports stop",
+          "One low-battery alert per power cycle, reset after AC is restored",
+          "Optional automatic hibernation below a configured charge level",
+          "Optional power-saver mode on battery, released when AC returns",
+          "State tracking and a single-instance lock prevent duplicate runs",
+          "Uses built-in Windows PowerShell/CIM and runs without third-party dependencies"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "电源状态检测：计划任务每分钟读取一次 AC 连接状态和当前电量，并与上次保存的状态比较。检测到拔掉电源时立即推送断电提醒；重新接电时发送恢复通知，并停止电池供电期间的定时电量播报。,通知触发与频率控制：仅在拔电、接电恢复、达到配置的播报间隔或电量跌破阈值时发送消息。电池供电期间的播报间隔可在配置文件中调整，避免每分钟检查都产生一条通知。,低电量提醒状态：电量低于设定阈值后发送一次提醒并记录已通知状态，后续检查不重复发送；重新接通电源后自动清除该状态，为下一轮电池供电重新启用提醒。,可选电源保护动作：可以设置低于指定电量时自动休眠；也可以配置拔掉电源后启用 Windows 省电模式、重新接电后退出。两项动作均可单独启用，并通过配置文件调整。,计划任务重复运行保护：将上次电源状态写入状态文件，并使用单实例锁避免前一次检查尚未结束时再次并行执行，减少重复处理和重复推送。"
+        ],
+        "en": [
+          "Refined state checks for unplug, power restoration, and periodic charge reports to reduce duplicate alerts",
+          "Clarified one-shot low-battery alerts and automatic reset after AC is restored",
+          "Documented optional hibernation, power-saver integration, and protection against overlapping runs"
         ]
       },
       "type": "app",
@@ -344,7 +334,11 @@
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login.zip",
       "linkLabel": "DOWNLOAD ↗",
-      "cover": ""
+      "cover": "",
+      "updates": {
+        "zh": [],
+        "en": []
+      }
     }
   ],
   "plugins": [
@@ -496,6 +490,19 @@
     "projectCardMinWidth": 300,
     "projectCoverPriorityLayout": true,
     "projectClickExpandEnabled": true,
+    "projectSmallExpandEnabled": true,
+    "projectLargeExpandEnabled": false,
+    "projectSmallDefaultExpanded": false,
+    "projectLargeDefaultExpanded": true,
+    "projectSmallWidth": 246,
+    "projectSmallHeight": 396,
+    "projectSmallExpandedWidth": 342,
+    "projectSmallExpandedHeight": 772,
+    "projectLargeWidth": 620,
+    "projectLargeHeight": 340,
+    "projectLargeExpandedWidth": 443,
+    "projectLargeExpandedHeight": 403,
+    "projectThreeLevelVisualMode": true,
     "musicSource": "assets/audio/DJ+Samir&Zericxxn&Nulteex+-+FUNK+MANDALA.mp3",
     "musicAutoplay": false,
     "musicReactiveMotion": true,

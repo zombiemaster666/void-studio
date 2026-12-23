@@ -125,6 +125,14 @@
     <a href="#lab"><span>⌘</span><b data-i18n="navLab">实验室</b></a>
     <a href="#about"><span>◉</span><b data-i18n="navAbout">关于</b></a>
   </div>
+  <div class="project-modal-backdrop" id="projectModal" hidden>
+    <section class="glass project-modal" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+      <button type="button" class="project-modal-close" id="projectModalClose" aria-label="Close project details">×</button>
+      <aside class="project-modal-cover-column"><div class="project-modal-image" id="projectModalImage"></div><div class="project-modal-intro"><div class="eyebrow" data-i18n="projectDetails">项目介绍</div><p id="projectModalDescription"></p></div></aside>
+      <div class="project-modal-main"><div class="eyebrow">PROJECT / DETAILS</div><h2 id="projectModalTitle"></h2><div class="project-modal-long-details" id="projectModalLongDetails"><h3 data-i18n="projectLongDetails">详细介绍</h3><p id="projectModalDetails"></p></div><h3 data-i18n="projectFeatures">主要功能</h3><div id="projectModalFeatures"></div><div class="tags" id="projectModalTags"></div><a class="project-modal-link" id="projectModalLink" href="#"></a></div>
+      <aside class="project-modal-updates"><div class="eyebrow" data-i18n="projectUpdates">LATEST / UPDATES</div><span class="project-modal-status" id="projectModalStatus"></span><h3 data-i18n="projectUpdates">最近更新</h3><div id="projectModalUpdates"></div><a class="project-modal-link project-modal-download" id="projectModalDownload" href="#" download>⇩ <span data-i18n="projectDownload">一键下载</span></a></aside>
+    </section>
+  </div>
   <script src="js/main.js" defer></script>
 </body>
 </html>

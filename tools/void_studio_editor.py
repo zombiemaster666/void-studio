@@ -135,6 +135,7 @@ Manifest shape:
       "description": {"zh": "中文简介", "en": "English summary"},
       "details": {"zh": "展开卡片后显示的完整介绍", "en": "Full description shown when the card is expanded"},
       "features": {"zh": ["主要功能一", "主要功能二"], "en": ["Main feature one", "Main feature two"]},
+      "updates": {"zh": ["最近更新内容"], "en": ["Recent change"]},
       "type": "app",
       "status": {"zh": "开发中", "en": "In development"},
       "tags": ["Python", "AI"],
@@ -150,7 +151,7 @@ Manifest shape:
 ```
 
 Allowed `target` values are `projects`, `plugins`, `laboratory`, `contacts`, and `siteText`.
-- Projects: `type` must be `app`, `plugin`, or `experiment`; each item needs a unique id, bilingual name and description. `details` and bilingual feature arrays are shown in the expanded project panel. `cover` and `downloadUrl` are optional. Use `downloadUrl` for a nested project ZIP so visitors can download it directly from the site.
+- Projects: `type` must be `app`, `plugin`, or `experiment`; each item needs a unique id, bilingual name and description. `details`, bilingual feature arrays, and optional bilingual `updates` arrays appear in project details. `cover` and `downloadUrl` are optional. Use `downloadUrl` for a nested project ZIP so visitors can download it directly from the site.
 - Plugins: each item uses `id`, bilingual `name` and `description`, `platforms` (array), `version`, `url`, and `repository`.
 - Laboratory: each item uses `id`, bilingual `title`, `description`, and `status`.
 - Contacts: each item uses `id`, bilingual `name`, `handle`, `url`, and `icon`. Use only `wechat`, `qq`, or `telegram` ids and the existing site icons under `assets/icons/social/`.
@@ -169,6 +170,7 @@ COLLECTIONS = {
             ("description", "项目介绍", "localized_text"),
             ("details", "展开后的详细介绍", "localized_text"),
             ("features", "主要功能（中英文各一项一行）", "localized_list"),
+            ("updates", "最近更新（中英文各一项一行）", "localized_list"),
             ("type", "分类", "choice:app,plugin,experiment"),
             ("status", "状态", "localized"),
             ("tags", "技术标签（逗号分隔）", "csv"),
@@ -254,7 +256,7 @@ def loc_pair() -> dict:
 def blank_item(target: str, number: int) -> dict:
     slug = f"new-{number}"
     if target == "projects":
-        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "details": loc_pair(), "features": loc_pair(), "type": "app", "status": loc_pair(), "tags": [], "featured": False, "href": "#lab", "repository": "", "downloadUrl": "", "linkLabel": "VIEW DETAILS ↗", "cover": ""}
+        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "details": loc_pair(), "features": loc_pair(), "updates": loc_pair(), "type": "app", "status": loc_pair(), "tags": [], "featured": False, "href": "#lab", "repository": "", "downloadUrl": "", "linkLabel": "VIEW DETAILS ↗", "cover": ""}
     if target == "plugins":
         return {"id": slug, "name": loc_pair(), "description": loc_pair(), "platforms": [], "version": "", "url": "", "repository": ""}
     if target == "laboratory":
@@ -690,11 +692,25 @@ class StartupSettingsPage(ttk.Frame):
         self.project_card_min_width = tk.IntVar(value=int(defaults.get("projectCardMinWidth", 300)))
         self.project_cover_priority_layout = BooleanVar(value=bool(defaults.get("projectCoverPriorityLayout", True)))
         self.project_click_expand_enabled = BooleanVar(value=bool(defaults.get("projectClickExpandEnabled", True)))
+        self.project_small_expand_enabled = BooleanVar(value=bool(defaults.get("projectSmallExpandEnabled", defaults.get("projectClickExpandEnabled", True))))
+        self.project_large_expand_enabled = BooleanVar(value=bool(defaults.get("projectLargeExpandEnabled", False)))
+        self.project_small_default_expanded = BooleanVar(value=bool(defaults.get("projectSmallDefaultExpanded", False)))
+        self.project_large_default_expanded = BooleanVar(value=bool(defaults.get("projectLargeDefaultExpanded", True)))
+        self.project_small_width = tk.IntVar(value=int(defaults.get("projectSmallWidth", 300)))
+        self.project_small_height = tk.IntVar(value=int(defaults.get("projectSmallHeight", 260)))
+        self.project_small_expanded_width = tk.IntVar(value=int(defaults.get("projectSmallExpandedWidth", 760)))
+        self.project_small_expanded_height = tk.IntVar(value=int(defaults.get("projectSmallExpandedHeight", 420)))
+        self.project_large_width = tk.IntVar(value=int(defaults.get("projectLargeWidth", 620)))
+        self.project_large_height = tk.IntVar(value=int(defaults.get("projectLargeHeight", 340)))
+        self.project_large_expanded_width = tk.IntVar(value=int(defaults.get("projectLargeExpandedWidth", 860)))
+        self.project_large_expanded_height = tk.IntVar(value=int(defaults.get("projectLargeExpandedHeight", 480)))
+        self.project_three_level_visual_mode = BooleanVar(value=bool(defaults.get("projectThreeLevelVisualMode", False)))
         self.music_source = StringVar(value=defaults.get("musicSource", ""))
         self.music_autoplay = BooleanVar(value=bool(defaults.get("musicAutoplay", False)))
         self.music_reactive_enabled = BooleanVar(value=bool(defaults.get("musicReactiveMotion", False)))
         self.music_reactive_strength = tk.IntVar(value=int(defaults.get("musicReactiveStrength", 3)))
         self.columnconfigure(1, weight=1)
+        self.columnconfigure(3, weight=1)
 
         ttk.Label(self, text="网站起始状态", font=("Segoe UI", 16, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
         ttk.Label(self, text="仅作用于没有保存个人偏好的新访客；已保存的语言、主题、玻璃和壁纸选择仍优先。", wraplength=800).grid(row=1, column=0, columnspan=3, sticky="w", pady=(0, 18))
@@ -766,17 +782,41 @@ class StartupSettingsPage(ttk.Frame):
         ttk.Scale(width_row, from_=220, to=480, variable=self.project_card_min_width, command=lambda _value: self.width_label.configure(text=f"{self.project_card_min_width.get()} px")).grid(row=0, column=0, sticky="ew")
         self.width_label = ttk.Label(width_row, text=f"{self.project_card_min_width.get()} px", width=8)
         self.width_label.grid(row=0, column=1, padx=(10, 0))
-        ttk.Checkbutton(self, text="允许无封面小卡片点击展开介绍（有封面卡片固定显示展开布局）", variable=self.project_click_expand_enabled).grid(row=15, column=0, columnspan=3, sticky="w", pady=5)
-        ttk.Checkbutton(self, text="封面优先排版：有插图的项目用大卡片，无插图项目用小卡片", variable=self.project_cover_priority_layout).grid(row=16, column=0, columnspan=3, sticky="w", pady=5)
-        ttk.Checkbutton(self, text="实验性：使用音乐频谱驱动全站板块律动", variable=self.music_reactive_enabled).grid(row=17, column=0, columnspan=3, sticky="w", pady=(8, 2))
-        ttk.Label(self, text="音乐律动幅度").grid(row=18, column=0, sticky="w", padx=(0, 18), pady=7)
+        ttk.Label(self, text="项目卡片展开与尺寸", font=("Segoe UI", 11, "bold")).grid(row=15, column=0, columnspan=3, sticky="w", pady=(14, 5))
+        ttk.Checkbutton(self, text="启用三级方格视效：五列项目方格，点击按一级 / 4×4 二级 / 玻璃面板三级展开（覆盖常规卡片布局设置）", variable=self.project_three_level_visual_mode).grid(row=16, column=0, columnspan=4, sticky="w", pady=(3, 7))
+        ttk.Checkbutton(self, text="允许小卡片在格子内展开", variable=self.project_small_expand_enabled).grid(row=17, column=0, sticky="w", pady=3)
+        ttk.Checkbutton(self, text="允许大卡片在格子内展开", variable=self.project_large_expand_enabled).grid(row=17, column=1, sticky="w", pady=3)
+        ttk.Checkbutton(self, text="小卡片默认展开", variable=self.project_small_default_expanded).grid(row=18, column=0, sticky="w", pady=3)
+        ttk.Checkbutton(self, text="大卡片默认展开", variable=self.project_large_default_expanded).grid(row=18, column=1, sticky="w", pady=3)
+        size_specs = [
+            ("小卡片默认宽度", self.project_small_width), ("小卡片默认高度", self.project_small_height),
+            ("小卡片展开宽度", self.project_small_expanded_width), ("小卡片展开高度", self.project_small_expanded_height),
+            ("大卡片默认宽度", self.project_large_width), ("大卡片默认高度", self.project_large_height),
+            ("大卡片展开宽度", self.project_large_expanded_width), ("大卡片展开高度", self.project_large_expanded_height),
+        ]
+        for offset in range(4):
+            row = 19 + offset
+            for side, (label, variable) in enumerate(size_specs[offset * 2:offset * 2 + 2]):
+                label_col = side * 2
+                ttk.Label(self, text=label).grid(row=row, column=label_col, sticky="w", padx=(0, 7 if side == 0 else 10), pady=3)
+                size_row = ttk.Frame(self)
+                size_row.grid(row=row, column=label_col + 1, sticky="ew", pady=3)
+                size_row.columnconfigure(0, weight=1)
+                scale = ttk.Scale(size_row, from_=180, to=1100, variable=variable)
+                scale.grid(row=0, column=0, sticky="ew")
+                value_label = ttk.Label(size_row, text=f"{variable.get()} px", width=8)
+                value_label.grid(row=0, column=1, padx=(5, 0))
+                scale.configure(command=lambda _value, v=variable, value=value_label: value.configure(text=f"{v.get()} px"))
+        ttk.Checkbutton(self, text="封面优先排版：有插图的项目用大卡片，无插图项目用小卡片", variable=self.project_cover_priority_layout).grid(row=23, column=0, columnspan=3, sticky="w", pady=5)
+        ttk.Checkbutton(self, text="实验性：使用音乐频谱驱动全站板块律动", variable=self.music_reactive_enabled).grid(row=24, column=0, columnspan=3, sticky="w", pady=(8, 2))
+        ttk.Label(self, text="音乐律动幅度").grid(row=25, column=0, sticky="w", padx=(0, 18), pady=7)
         reactive_row = ttk.Frame(self)
-        reactive_row.grid(row=18, column=1, sticky="ew", pady=7)
+        reactive_row.grid(row=25, column=1, sticky="ew", pady=7)
         reactive_row.columnconfigure(0, weight=1)
         ttk.Scale(reactive_row, from_=0, to=10, variable=self.music_reactive_strength, command=lambda _value: self.reactive_label.configure(text=f"{self.music_reactive_strength.get()} / 10")).grid(row=0, column=0, sticky="ew")
         self.reactive_label = ttk.Label(reactive_row, text=f"{self.music_reactive_strength.get()} / 10", width=8)
         self.reactive_label.grid(row=0, column=1, padx=(10, 0))
-        ttk.Label(self, text="本地音乐复制到 assets/audio/；云端请填写 HTTPS 音频直链。关闭系统减少动态效果时，音乐律动自动停用。最小宽度越大，单张卡片越接近方形。", wraplength=800).grid(row=19, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(self, text="本地音乐复制到 assets/audio/；云端请填写 HTTPS 音频直链。启用三级方格视效后，网页上的其他卡片布局开关将由该模式覆盖。", wraplength=800).grid(row=26, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
     def _browse_wallpaper(self):
         filename = filedialog.askopenfilename(title="选择网站默认壁纸", filetypes=[("图片", "*.png *.jpg *.jpeg *.webp *.gif")])
@@ -847,6 +887,19 @@ class StartupSettingsPage(ttk.Frame):
             "projectCardMinWidth": max(220, min(480, int(self.project_card_min_width.get()))),
             "projectCoverPriorityLayout": bool(self.project_cover_priority_layout.get()),
             "projectClickExpandEnabled": bool(self.project_click_expand_enabled.get()),
+            "projectSmallExpandEnabled": bool(self.project_small_expand_enabled.get()),
+            "projectLargeExpandEnabled": bool(self.project_large_expand_enabled.get()),
+            "projectSmallDefaultExpanded": bool(self.project_small_default_expanded.get()),
+            "projectLargeDefaultExpanded": bool(self.project_large_default_expanded.get()),
+            "projectSmallWidth": max(180, min(1100, int(self.project_small_width.get()))),
+            "projectSmallHeight": max(180, min(1100, int(self.project_small_height.get()))),
+            "projectSmallExpandedWidth": max(180, min(1100, int(self.project_small_expanded_width.get()))),
+            "projectSmallExpandedHeight": max(180, min(1100, int(self.project_small_expanded_height.get()))),
+            "projectLargeWidth": max(180, min(1100, int(self.project_large_width.get()))),
+            "projectLargeHeight": max(180, min(1100, int(self.project_large_height.get()))),
+            "projectLargeExpandedWidth": max(180, min(1100, int(self.project_large_expanded_width.get()))),
+            "projectLargeExpandedHeight": max(180, min(1100, int(self.project_large_expanded_height.get()))),
+            "projectThreeLevelVisualMode": bool(self.project_three_level_visual_mode.get()),
             "musicSource": music,
             "musicAutoplay": bool(self.music_autoplay.get()),
             "musicReactiveMotion": bool(self.music_reactive_enabled.get()),
