@@ -400,10 +400,12 @@ class CollectionPage(ttk.Frame):
                     shutil.copy2(selected, destination)
             if not destination.is_file() or not filecmp.cmp(selected, destination, shallow=False):
                 raise OSError("复制后的文件与所选 ZIP 不一致。")
-        except OSError as error:
+        except Exception as error:
             messagebox.showerror("项目 ZIP 添加失败", f"无法复制项目 ZIP：\n{error}", parent=self)
             return
-        variable.set(destination.relative_to(ROOT).as_posix())
+        relative = destination.relative_to(ROOT).as_posix()
+        variable.set(relative)
+        self.app.status.set(f"项目 ZIP 已复制：{relative}。点击“保存内容”写入项目。")
 
     def _select(self, _event=None):
         selected = self.listbox.curselection()
