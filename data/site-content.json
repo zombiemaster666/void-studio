@@ -125,7 +125,22 @@
       ],
       "featured": false,
       "href": "#lab",
-      "linkLabel": "VIEW DETAILS ↗"
+      "linkLabel": "VIEW DETAILS ↗",
+      "details": {
+        "zh": "",
+        "en": ""
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "updates": {
+        "zh": [],
+        "en": []
+      },
+      "repository": "",
+      "downloadUrl": "assets/downloads/glassdesk/glassdesk-project-2.zip",
+      "cover": "assets/images/projects/屏幕截图 2026-12-24 080529.png"
     },
     {
       "id": "model-api-playground",
