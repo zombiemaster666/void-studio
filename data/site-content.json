@@ -383,11 +383,71 @@
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
       "linkLabel": "DOWNLOAD ↗",
-      "cover": "",
+      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
       "updates": {
         "zh": [],
         "en": []
       }
+    },
+    {
+      "id": "hotspot-guard",
+      "name": {
+        "zh": "hotspot-guard 热点守护",
+        "en": "hotspot-guard"
+      },
+      "description": {
+        "zh": "让 Windows 移动热点保持开启，同时把无线网卡的接口度量调高，确保笔记本插着网线时默认路由永远走有线。",
+        "en": "Keeps the Windows Mobile Hotspot switched on and pushes Wi-Fi down the routing order, so a laptop with a cable plugged in always uses the wired connection as its default route."
+      },
+      "details": {
+        "zh": "Hotspot Guard 解决两个经常同时出现的问题：Windows 移动热点会自己关闭，以及笔记本插着网线却走了无线。\n热点方面，它每 20 秒检查一次状态，只要不是 On 就调用系统的 WinRT 接口重新开启——走的是设置界面同一个 API，而不是模拟点击，所以稳定且不受窗口焦点影响。\n路由方面，它把无线网卡的接口度量调到 9000、有线压到 10。Windows 选择默认路由时先比路由度量、再比接口度量，两者都是越小越优先，因此只要插着网线就必然走有线；网线拔掉后无线会自动接替，不会出现\"完全没有网络\"的空窗。这对绑定有线 IP 的校园网认证尤其关键——那类环境里无线抢走默认路由会导致\"连着网线却上不了网\"。\n由于 Windows 更新或网卡驱动有时会重置网络配置，脚本还会每 10 分钟复查一次度量，发现被改回去就重新设置。网卡名称不写死：无线按 802.11 类型识别，有线按\"非无线、非蓝牙、非虚拟、且拥有默认网关\"的物理网卡识别，也能在配置文件里手动指定。\n它只动接口度和热点开关，不删除路由、不修改 DNS、不碰代理设置，所以不会把网络搞坏。",
+        "en": "1"
+      },
+      "features": {
+        "zh": [
+          "1. 每 20 秒检查一次热点状态，关闭后自动重新开启",
+          "2. 通过 WinRT 官方接口开关热点，不模拟点击，稳定可靠",
+          "3. 无线网卡度量设为 9000、有线设为 10，默认路由始终优先有线",
+          "4. 每 10 分钟复查接口度量，被 Windows 或驱动改回来自动重设",
+          "5. 网卡按类型自动识别（802.11 判无线，非蓝牙非虚拟且有网关的有线判有线），也可手动指定",
+          "6. 无线网卡被系统禁用时，尝试自动重新启用",
+          "7. 单实例锁，避免定时任务重复拉起导致常驻进程堆积",
+          "8. 静默运行，不闪控制台窗口",
+          "9. 只调接口度量与热点开关，不删路由、不改 DNS、不碰代理设置",
+          "10. 提供 -Status 只读检查，可先看清网卡、路由和热点状态再动手"
+        ],
+        "en": [
+          "1"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "新增图形化网站界面",
+          "一键启动终端",
+          "一键卸载终端",
+          "修复一键桥接启动网页桥接失败问题"
+        ],
+        "en": [
+          "1"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "可用",
+        "en": "1"
+      },
+      "tags": [
+        "PowerShell",
+        "Windows",
+        "Networking",
+        "Automation"
+      ],
+      "featured": false,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
+      "linkLabel": "VIEW DETAILS ↗",
+      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png"
     }
   ],
   "plugins": [
