@@ -164,7 +164,22 @@
       ],
       "featured": false,
       "href": "#lab",
-      "linkLabel": "OPEN LAB NOTE ↗"
+      "linkLabel": "OPEN LAB NOTE ↗",
+      "details": {
+        "zh": "",
+        "en": ""
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "updates": {
+        "zh": [],
+        "en": []
+      },
+      "repository": "",
+      "downloadUrl": "",
+      "cover": ""
     },
     {
       "id": "file-toolkit",
@@ -187,7 +202,22 @@
       ],
       "featured": false,
       "href": "#plugins",
-      "linkLabel": "VIEW DETAILS ↗"
+      "linkLabel": "VIEW DETAILS ↗",
+      "details": {
+        "zh": "",
+        "en": ""
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "updates": {
+        "zh": [],
+        "en": []
+      },
+      "repository": "",
+      "downloadUrl": "",
+      "cover": ""
     },
     {
       "id": "wallpaper-glass",
@@ -231,7 +261,11 @@
       "linkLabel": "VIEW RESEARCH NOTES ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-22 140540.png",
       "repository": "",
-      "downloadUrl": "assets/downloads/wallpaper-glass/wallpaper-glass-project.zip"
+      "downloadUrl": "assets/downloads/wallpaper-glass/wallpaper-glass-project.zip",
+      "updates": {
+        "zh": [],
+        "en": []
+      }
     },
     {
       "id": "battery-guard",
@@ -347,7 +381,7 @@
       "featured": false,
       "href": "",
       "repository": "",
-      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login.zip",
+      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
       "linkLabel": "DOWNLOAD ↗",
       "cover": "",
       "updates": {

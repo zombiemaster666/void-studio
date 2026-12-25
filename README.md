@@ -1,5 +1,7 @@
 # VOID STUDIO
 
+中文完整说明与推送故障排查：[使用与推送排障说明.md](使用与推送排障说明.md)。
+
 Responsive bilingual personal digital lab with ice glass surfaces, project filtering, local theme preferences, and pointer-reactive panels. The site uses native HTML, CSS, and JavaScript with no build step.
 
 ## Run locally
