@@ -471,8 +471,8 @@
     {
       "id": "quark-downloader",
       "name": {
-        "zh": "夸克下载器",
-        "en": "夸克下载器"
+        "zh": "Quark Downloader",
+        "en": "Quark Downloader"
       },
       "description": {
         "zh": "整合夸克网盘、LinkSwift 解析与 BitComet 下载引擎的 Windows 桌面下载管理器，支持原生网盘文件管理、一键下载与按周循环的自动追更下载。",

@@ -34,6 +34,12 @@ MAX_HTML_SIZE = 2 * 1024 * 1024
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac"}
 
 
+def gcm_proxy_for(git_proxy: str) -> str:
+    if git_proxy.lower().startswith(("socks5h://", "socks5://")):
+        return "http://" + git_proxy.split("://", 1)[1]
+    return git_proxy
+
+
 def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
     executable = shutil.which("git")
     if not executable:
@@ -93,8 +99,15 @@ def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
         except (OSError, subprocess.TimeoutExpired):
             git_proxy = ""
         if git_proxy:
+            gcm_proxy = gcm_proxy_for(git_proxy)
+            if gcm_proxy != git_proxy:
+                # Git Credential Manager (.NET) rejects the socks5h scheme with
+                # "ServicePointManager does not support proxies with the socks5h scheme".
+                # Git itself keeps using http.proxy (libcurl supports SOCKS), while GCM
+                # gets an HTTP proxy on the same host/port through its own settings.
+                command = [executable, "-c", f"credential.httpsProxy={gcm_proxy}", "-c", f"credential.httpProxy={gcm_proxy}", *args]
             for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
-                env[name] = git_proxy
+                env[name] = gcm_proxy
         result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         output = (result.stdout or "") + (result.stderr or "")
         code = result.returncode
