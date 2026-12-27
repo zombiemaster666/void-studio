@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuotaBoard 额度工作台 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>QuotaBoard 额度工作台 系统架构图</h1>
+  <p class="sub">版本 v2.8.0 · 作者 QuotaBoard · 技术栈：Node.js 24、原生 JavaScript、SQLite、Windows DPAPI、VOID 液态玻璃</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="认证与刷新" aria-selected="false">认证与刷新</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+    <button type="button" role="tab" data-view="安全与部署" aria-selected="false">安全与部署</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="QuotaBoard 额度工作台 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图依据 QuotaBoard v2.8.0 的实际源码、运行路径、接口、存储结构与安全边界绘制，仅展示已实现的能力。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '浏览器表现层', '原生 HTML、CSS、JavaScript · 无框架、无构建', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'public/app.js 前端业务', accent: C.c1, lines: ['唯一单页状态（state）', '账号卡、详情、趋势图、弹窗与诊断', '原生 fetch 调用同源接口'] },
+      { title: 'ui-controller.js 主题控制', accent: C.c8, lines: ['原版与玻璃模式按需启用', 'localStorage 保存视觉偏好', '资源失败自动回退原版并提示'] },
+      { title: 'VOID Liquid Glass UI', accent: C.c1, lines: ['原始套件的玻璃面板与透镜材质', '.lg-panel 与 .lg-lens 指针高光', '默认背景与 IndexedDB 自定义背景'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('同源调用 /api/* · 仅回环 127.0.0.1:4317'); y += 22;
+
+    h = header('2', '本地 Node.js 服务与业务内核', 'Node.js 24 · 原生模块 · 零第三方 npm 运行依赖', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'src/app.js HTTP 应用', accent: C.c2, lines: ['静态资源白名单、安全响应头与路由', '/api/accounts、/api/refresh、/api/health', '每 5 分钟调度检查；关闭时清理定时器'] },
+      { title: 'src/store.js 业务内核', accent: C.c2, lines: ['账号视图、来源与授权状态', 'collectOnce 按来源分派采集', 'SQLite Schema 2、快照与历史入库'] },
+      { title: 'src/server.js 单实例入口', accent: C.c2, lines: ['EADDRINUSE 时检查 /api/health', '已有 QuotaBoard 则提示复用并退出 0', 'SIGINT、SIGTERM 优雅关闭资源'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('按来源分派 · ChatGPT 按周期 · 百炼至少 15 分钟'); y += 22;
+
+    h = header('3', 'ChatGPT 接入域', '官方 Codex CLI · OpenAI OAuth · Windows DPAPI', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'ChatGptAccountManager', accent: C.c4, lines: ['chatgpt-accounts.js 多账号状态机', '每账号独立临时 CODEX_HOME', '登录、身份核对、重授权、退出、删除'] },
+      { title: '官方 Codex CLI', accent: C.c4, lines: ['官方 App Server 子进程', 'stdio JSON-RPC 会话与超时处理', 'account/login/start · rateLimits/read'] },
+      { title: 'DPAPI 凭据保护', accent: C.c4, lines: ['credential-vault.js、dpapi.js', '官方 auth.json 经当前用户 DPAPI 加密', '明文临时目录清理；失败仅标记该账号'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('只取额度字段 · 刷新令牌不进前端、日志或明文库'); y += 22;
+
+    h = header('4', '阿里云百炼个人版接入域', '官方 bailian-cli · 个人版 · 独立配置目录', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'BailianAccountManager', accent: C.c5, lines: ['bailian-accounts.js 独立状态机', 'data/bailian/<内部UUID>/ 隔离', 'OAuth 阶段、退出、删除、安全分类'] },
+      { title: '官方 bailian-cli', accent: C.c5, lines: ['bl auth login --oauth 完成授权', 'bl usage token-plan --output json', '使用 Console 凭证，不使用普通 API Key'] },
+      { title: 'bailian-usage.js 解析器', accent: C.c5, lines: ['per*Percentage、per*ResetTime', 'hasQuotaData=false 保留为暂无数据', 'Credits 绝对值未返回则显示暂不可获取'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('只解析官方输出 · 百炼凭据由官方 CLI 自管，不读取复制'); y += 22;
+
+    h = header('5', '本地持久化与隐私边界', 'SQLite、脱敏日志与浏览器视觉偏好', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'SQLite Schema 2', accent: C.c3, lines: ['data/quotaboard.sqlite', 'accounts、snapshots、schema_migrations', 'account_credentials 仅存 ChatGPT 的 DPAPI 密文'] },
+      { title: '脱敏诊断日志', accent: C.c7, lines: ['data/logs/*.jsonl', '字段白名单与敏感文本脱敏', '无令牌、授权码、state 或原始错误正文'] },
+      { title: '浏览器本地偏好', accent: C.c8, lines: ['localStorage：模式、材质、明暗', 'IndexedDB：自定义背景 Blob', '仅影响当前浏览器视觉，不写入业务库'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '发起官方登录', '官方浏览器授权 · QuotaBoard 不接触密码或令牌', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'ChatGPT 登录', accent: C.c4, lines: ['POST /api/accounts/chatgpt/login', '创建独立 CODEX_HOME 与官方 App Server', '打开 OpenAI 官方 OAuth；account/read 核对身份'] },
+      { title: '百炼个人版登录', accent: C.c5, lines: ['POST /api/accounts/bailian/login', '官方 bl auth login --oauth', '官方 CLI 自行完成回调、令牌交换与配置保存'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('两条官方流程独立 · 诊断只记脱敏阶段与安全错误码'); y += 22;
+
+    h = header('2', '凭据安全落位', 'ChatGPT 存 DPAPI 密文 · 百炼由官方 CLI 保存', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'ChatGPT → Windows DPAPI', accent: C.c4, lines: ['读取官方 auth.json 后立即用当前用户 DPAPI 加密', '密文写入 account_credentials', '临时明文文件与目录用后清理'] },
+      { title: '百炼 → 官方 CLI 私有域', accent: C.c5, lines: ['data/bailian/<内部UUID>/ 仅授权当前用户、SYSTEM、Administrators', 'QuotaBoard 不读取目录内配置文件与 OAuth 文件', '退出登录委托官方 CLI，随后清理该账号目录'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('删除仅限该账号 · 两平台凭据和历史互不影响'); y += 22;
+
+    h = header('3', '首次读取真实额度', '只有已确认官方登录状态的账号才进入采集', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'ChatGPT 额度读取', accent: C.c4, lines: ['官方 account/rateLimits/read', 'limits.js 解析主窗口、次窗口与可选额度', '归一为已用比例、剩余比例与重置时间'] },
+      { title: '百炼个人版额度读取', accent: C.c5, lines: ['官方 bl usage token-plan --output json', 'bailian-cli.js 清理污染认证的环境变量', 'bailian-usage.js 规范化官方返回的全部窗口'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('仅在内存解析官方输出 · 缺失 Credits 保持空值不反推'); y += 22;
+
+    h = header('4', '写入快照与历史', '采集结果保留来源、成功时间与每次历史', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Store.collectOnce', accent: C.c3, lines: ['按账号来源分派适配器', '写入 snapshots.groups_json', '记录 collected_at、provenance 与账号状态'] },
+      { title: '历史与展示', accent: C.c1, lines: ['账号卡读取最后一次成功快照', '历史趋势支持 1、7、14、30、90 天', '真实、模拟、外部导入来源明确区分'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('失败保留最后成功快照 · 脱敏诊断与尝试时间单独更新'); y += 22;
+
+    h = header('5', '自动与手动刷新', '后台低频保守调度；手动刷新立即执行', C.c8);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '后台定时调度', accent: C.c8, lines: ['启动约 1.5 秒执行首轮，全局每 5 分钟检查', 'ChatGPT 按调度采集可用账号', '百炼距上次尝试至少 15 分钟才调用官方 CLI'] },
+      { title: '手动刷新', accent: C.c1, lines: ['POST /api/refresh 立即执行', '指定账号 id 或刷新全部可用账号', '跳过无凭据、正在授权或登录活动中的账号'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('仅授权失效标记需重授权 · 其他错误保留旧快照'); y += 22;
+
+    h = header('6', '错误分类与诚实回退', '失败不破坏旧快照；无数据不等同于零额度', C.c6);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '错误保护', accent: C.c6, lines: ['官方 CLI 未安装、未登录、超时、无效输出分开', '网络或上游错误保留最后一次成功快照', '读取失败不删除账号、凭据与历史'] },
+      { title: '无数据语义', accent: C.c5, lines: ['hasQuotaData=false 成功保存为暂无数据', '界面不显示为 0%，不推断无限额度', 'Credits 总额、已用、剩余显示暂不可获取'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '本地 HTTP 接口', '同源 JSON 接口 · 仅回环地址 · 响应不缓存', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'GET /api/health', accent: C.c3, lines: ['本机启动器身份识别', '返回 ok、app、product', '不含账号、额度或凭据信息'] },
+      { title: '/api/accounts', accent: C.c1, lines: ['GET：当前账号展示视图', 'POST：新增模拟或外部导入账号', '/api/accounts/:id：查看、改名、删除', '/api/accounts/*/login：启动两平台官方登录'] },
+      { title: 'POST /api/refresh', accent: C.c8, lines: ['手动刷新', '指定 id 采集单账号，否则批量采集', '返回每个账号成功结果或脱敏诊断'] },
+      { title: '/api/accounts/:id 子资源', accent: C.c7, lines: ['/history：历史；/source：更新导入来源', '/diagnostics：脱敏诊断；/reauth：重新授权', '/logout：退出；/login/cancel：取消登录', '/login/open-browser：重新打开官方授权页'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('静态资源走白名单 · 仅同源主题层与原始套件资源'); y += 22;
+
+    h = header('2', '账号与凭据数据模型', 'SQLite Schema 2 · 非秘密元数据与密文分离保存', C.c1);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'accounts', accent: C.c1, lines: ['id、name、note、source、status', 'source_json：内部标识、认证方式等非秘密元数据', 'needs_reauth、last_attempt、脱敏诊断'] },
+      { title: 'account_credentials', accent: C.c4, lines: ['仅 ChatGPT 账号有记录', 'protection：windows-dpapi-currentuser-v1', 'ciphertext：官方 auth.json 的 DPAPI 密文 BLOB'] },
+      { title: '官方百炼配置目录', accent: C.c5, lines: ['data/bailian/<内部UUID>/', 'config.json 与 oauth 由官方 CLI 维护', 'ACL 仅当前用户、SYSTEM、Administrators'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('百炼无 SQLite 凭据行 · 删除按平台隔离清理'); y += 22;
+
+    h = header('3', '额度快照模型', '快照字段 · 多窗口、来源标记与缺失值语义', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'snapshots', accent: C.c3, lines: ['account_id、collected_at、provenance', 'groups_json：规范化额度组数组', '历史按时间查询，新快照不覆盖旧记录'] },
+      { title: 'ChatGPT 额度组', accent: C.c4, lines: ['primary、secondary 窗口', 'usedPercent、remainingPercent、windowDurationMins、resetsAt', '缺失字段保持 null，界面显示不可获取'] },
+      { title: '百炼个人版额度组', accent: C.c5, lines: ['id=token-plan-personal、quotaUnit=Credits', 'windows：usedRatio、usedPercent、resetTimeMs、resetsAt、label', 'hasQuotaData、returnedFields；credits 三项均为 null'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('时间统一带时区 · 比例仅展示换算，Credits 不反推'); y += 22;
+
+    h = header('4', '浏览器偏好与外部协议', '视觉偏好不进入业务库；平台协议由官方组件处理', C.c7);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'localStorage 视觉键', accent: C.c8, lines: ['quotaboard.ui.mode.v1：classic 或 glass', 'quotaboard.ui.glassTheme.v1：light 或 dark', 'quotaboard.ui.glassMaterial.v1：soft 或 ultra'] },
+      { title: 'IndexedDB 自定义背景', accent: C.c8, lines: ['数据库 quotaboard-ui-assets、仓库 backgrounds', '键 custom：原始 Blob、文件名、更新时间', '恢复默认即删除，仅当前浏览器可见'] },
+      { title: '外部官方接口', accent: C.c5, lines: ['Codex App Server：stdio JSON-RPC', '官方 bailian-cli：Console 凭证与个人版用量接口', '不直连控制台网页，不抓取页面或令牌'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawSecurity(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '信任边界与凭据保护', '最小权限 · 凭据不集中复制 · 不信任外部错误正文', C.c6);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '回环网络边界', accent: C.c6, lines: ['HTTP 仅监听 127.0.0.1:4317', '同源请求；无公网服务、无云端同步', 'nosniff、no-referrer、DENY、严格 CSP'] },
+      { title: 'ChatGPT 凭据边界', accent: C.c4, lines: ['官方 auth.json 经当前用户 DPAPI 加密', 'SQLite 只保存密文 BLOB', '解密失败仅标记该账号重新授权，不删历史'] },
+      { title: '百炼凭据边界', accent: C.c5, lines: ['官方 CLI 独立配置目录并收紧 ACL', 'QuotaBoard 从不读取、复制、修改认证文件', '退出或删除仅处理该账号隔离目录'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('前端、日志与发行包不含令牌 · 诊断字段白名单脱敏'); y += 22;
+
+    h = header('2', '数据校验与输出边界', '未知字段不信任 · 缺失值不补零 · 错误安全分类', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '响应解析', accent: C.c4, lines: ['Codex App Server 结果与官方结构对齐', '官方 CLI 输出必须是 JSON；缺失关键字段拒绝', 'hasQuotaData=true 却无有效比例视为无效输出'] },
+      { title: '错误分类', accent: C.c6, lines: ['CLI 未安装、未登录、超时、上游不可用分开', '仅授权失效标记 needs_reauth', '失败保留最后成功快照与最后成功时间'] },
+      { title: '诚实输出', accent: C.c8, lines: ['Credits 绝对值未返回显示暂不可获取', 'hasQuotaData=false 不转换为 0%', '不使用团队席位接口或普通按量 API Key'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('缺失字段保持空值 · 界面、快照与接口表达一致'); y += 22;
+
+    h = header('3', '双界面隔离与真实虚化', '同一状态与数据 · 两套外观仅切换表现层', C.c8);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '原版界面', accent: C.c1, lines: ['public/style.css 与改造前逐字节一致', '默认 classic，不加载玻璃样式或脚本', '切换不刷新、不重建 DOM、不重复请求接口'] },
+      { title: 'VOID Liquid Glass', accent: C.c7, lines: ['public/ui/void 原始五文件保持哈希不变', '材质独占：适配层不覆盖 .lg-panel 与 .lg-lens', 'soft：blur(18px) saturate(185%)；ultra：blur(5px) saturate(220%)'] },
+      { title: '虚化与回退约束', accent: C.c8, lines: ['外壳 .shell 不使用透明度、滤镜或遮罩动画', '避免形成 backdrop root 截断背景采样', '原始背景罩层保持不变；资源失败自动回退'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('主题存 localStorage · 自定义背景存 IndexedDB'); y += 22;
+
+    h = header('4', '启动、发布与验收边界', 'Windows · Node.js 24 以上 · 零 npm 运行依赖', C.c7);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'start.cmd 启动入口', accent: C.c1, lines: ['检查 Node.js；缺失时显示中文安装提示', '执行 node --no-warnings src/server.js', '保留窗口并等待按键，可重复双击'] },
+      { title: '单实例复用', accent: C.c3, lines: ['绑定失败且 EADDRINUSE 时请求 /api/health', '已有 QuotaBoard：提示已经在运行，退出码 0', '其他程序占用：明确提示端口冲突，退出码 1'] },
+      { title: '干净发行包', accent: C.c4, lines: ['白名单复制源码、资源、测试与使用者文档', '排除 data、SQLite、密文、官方 OAuth 目录、日志与截图', 'ZIP 附 SHA-256；解压目录 npm test 全部通过'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '认证与刷新': drawFlow,
+    '数据与接口': drawData,
+    '安全与部署': drawSecurity
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
