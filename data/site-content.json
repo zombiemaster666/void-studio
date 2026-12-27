@@ -3,7 +3,7 @@
   "profile": {
     "eyebrow": {
       "zh": "个人数字实验室 · 始于 2026",
-      "en": "PERSONAL DIGITAL LAB · EST. 2026"
+      "en": "个人数字实验室 · 始于 2026"
     },
     "title": {
       "zh": "Ideas into|Reality.",
@@ -11,11 +11,11 @@
     },
     "description": {
       "zh": "这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。",
-      "en": "A space for independent software, code plugins, automation tools, and technical experiments that are always evolving."
+      "en": "这里是我的数字实验室。收录自主开发的软件、代码插件、自动化工具，以及那些还在不断生长的技术实验。"
     },
     "status": {
       "zh": "持续创造中",
-      "en": "Always creating"
+      "en": "持续创造中"
     },
     "featureTitle": {
       "zh": "ZombieMaster",
@@ -30,31 +30,31 @@
   "sectionText": {
     "projectsTitle": {
       "zh": "项目",
-      "en": "Projects"
+      "en": "项目"
     },
     "projectsDescription": {
       "zh": "一些正在构建、持续打磨的数字作品。",
-      "en": "A collection of things being built and refined."
+      "en": "一些正在构建、持续打磨的数字作品。"
     },
     "pluginsTitle": {
       "zh": "插件与工具",
-      "en": "Plugins & tools"
+      "en": "插件与工具"
     },
     "pluginsDescription": {
       "zh": "小而专注的扩展，让现有软件和工作流变得更顺手。",
-      "en": "Small, focused extensions that make existing software and workflows better."
+      "en": "小而专注的扩展，让现有软件和工作流变得更顺手。"
     },
     "laboratoryTitle": {
       "zh": "实验室动态",
-      "en": "Lab activity"
+      "en": "实验室动态"
     },
     "contactTitle": {
       "zh": "联系作者",
-      "en": "Contact the author"
+      "en": "联系作者"
     },
     "contactDescription": {
       "zh": "通过你常用的平台找到我。",
-      "en": "Find me on your preferred platform."
+      "en": "通过你常用的平台找到我。"
     },
     "aboutTitle": {
       "zh": "Curiosity. Craft. Code.",
@@ -74,12 +74,12 @@
       },
       "description": {
         "zh": "让系统滚动更细腻自然的交互实验。",
-        "en": "An interaction experiment for smoother system-wide scrolling."
+        "en": "让系统滚动更细腻自然的交互实验。"
       },
       "type": "plugin",
       "status": {
         "zh": "测试版",
-        "en": "Beta"
+        "en": "测试版"
       },
       "tags": [
         "Windows",
@@ -102,7 +102,8 @@
       },
       "repository": "",
       "downloadUrl": "",
-      "cover": ""
+      "cover": "",
+      "architectureHtml": ""
     },
     {
       "id": "glassdesk",
@@ -112,12 +113,12 @@
       },
       "description": {
         "zh": "面向桌面的轻量玻璃质感 UI 概念。",
-        "en": "A lightweight glass-inspired desktop UI concept."
+        "en": "面向桌面的轻量玻璃质感 UI 概念。"
       },
       "type": "app",
       "status": {
         "zh": "概念设计",
-        "en": "Concept"
+        "en": "概念设计"
       },
       "tags": [
         "UI",
@@ -189,12 +190,12 @@
       },
       "description": {
         "zh": "日常文件处理与效率增强工具集合。",
-        "en": "A collection of everyday file utilities and productivity tools."
+        "en": "日常文件处理与效率增强工具集合。"
       },
       "type": "plugin",
       "status": {
         "zh": "计划中",
-        "en": "Planned"
+        "en": "计划中"
       },
       "tags": [
         "Utility",
@@ -271,15 +272,15 @@
       "id": "battery-guard",
       "name": {
         "zh": "Battery Guard 断电守护",
-        "en": "Battery Guard"
+        "en": "Battery Guard 断电守护"
       },
       "description": {
         "zh": "Windows 电源状态守护工具，监测电源插拔与剩余电量，并通过 QQ 机器人向手机发送断电、低电和供电恢复提醒。",
-        "en": "A Windows power monitor that tracks adapter and battery changes, then sends unplug, low-battery, and power-restored alerts to your phone through a QQ bot."
+        "en": "Windows 电源状态守护工具，监测电源插拔与剩余电量，并通过 QQ 机器人向手机发送断电、低电和供电恢复提醒。"
       },
       "details": {
         "zh": "断电守护使用 Windows 自带的 PowerShell 和 CIM 接口读取电源连接状态与电池电量，不需要安装第三方依赖。计划任务每分钟检查一次，并将本次状态与上次记录进行比较；只有检测到拔掉电源、重新接电、达到电量播报间隔或电量低于提醒阈值时才发送通知，减少重复消息。低电量提醒每轮供电状态只发送一次，接通电源后自动重置。还可以在配置文件中启用低电量自动休眠，以及拔电时启用、接电时退出省电模式。电量阈值、播报间隔和可选动作均可在配置文件中调整。脚本静默运行，并通过状态文件与单实例锁避免计划任务重复触发时重复处理。",
-        "en": "Battery Guard uses the PowerShell and CIM interfaces built into Windows to read AC connection state and battery charge, with no third-party dependencies to install. A scheduled task checks once per minute and compares the current reading with the previous snapshot. It sends a notification when AC is disconnected or restored, when the reporting interval is reached, or when charge falls below the configured threshold, which helps avoid repeated messages. The low-battery alert is sent once per power cycle and resets after AC is restored. Optional settings can hibernate the computer below a chosen charge level and enable or release power saver mode when switching between battery and AC. Thresholds, reporting intervals, and optional actions are configured in a file. The script runs silently and uses a state file and single-instance lock to avoid duplicate handling when scheduled runs overlap."
+        "en": "断电守护使用 Windows 自带的 PowerShell 和 CIM 接口读取电源连接状态与电池电量，不需要安装第三方依赖。计划任务每分钟检查一次，并将本次状态与上次记录进行比较；只有检测到拔掉电源、重新接电、达到电量播报间隔或电量低于提醒阈值时才发送通知，减少重复消息。低电量提醒每轮供电状态只发送一次，接通电源后自动重置。还可以在配置文件中启用低电量自动休眠，以及拔电时启用、接电时退出省电模式。电量阈值、播报间隔和可选动作均可在配置文件中调整。脚本静默运行，并通过状态文件与单实例锁避免计划任务重复触发时重复处理。"
       },
       "features": {
         "zh": [
@@ -293,30 +294,36 @@
           "使用 Windows 内置 PowerShell/CIM，静默运行且无需安装第三方依赖"
         ],
         "en": [
-          "Instant unplug alert with the current remaining battery charge",
-          "Configurable periodic charge reports while running on battery",
-          "Power-restored alert when AC is reconnected, then charge reports stop",
-          "One low-battery alert per power cycle, reset after AC is restored",
-          "Optional automatic hibernation below a configured charge level",
-          "Optional power-saver mode on battery, released when AC returns",
-          "State tracking and a single-instance lock prevent duplicate runs",
-          "Uses built-in Windows PowerShell/CIM and runs without third-party dependencies"
+          "检测拔掉电源并立即推送通知，附带当前剩余电量",
+          "电池供电期间按可配置的时间间隔播报电量",
+          "检测重新接电并发送恢复提醒，随后停止电量播报",
+          "电量低于阈值时提醒一次，接电后自动重置提醒状态",
+          "可选：低于指定电量时自动休眠",
+          "可选：拔电时启用省电模式，接电时自动退出",
+          "通过状态记录与单实例锁避免计划任务重复执行",
+          "使用 Windows 内置 PowerShell/CIM，静默运行且无需安装第三方依赖"
         ]
       },
       "updates": {
         "zh": [
-          "电源状态检测：计划任务每分钟读取一次 AC 连接状态和当前电量，并与上次保存的状态比较。检测到拔掉电源时立即推送断电提醒；重新接电时发送恢复通知，并停止电池供电期间的定时电量播报。,通知触发与频率控制：仅在拔电、接电恢复、达到配置的播报间隔或电量跌破阈值时发送消息。电池供电期间的播报间隔可在配置文件中调整，避免每分钟检查都产生一条通知。,低电量提醒状态：电量低于设定阈值后发送一次提醒并记录已通知状态，后续检查不重复发送；重新接通电源后自动清除该状态，为下一轮电池供电重新启用提醒。,可选电源保护动作：可以设置低于指定电量时自动休眠；也可以配置拔掉电源后启用 Windows 省电模式、重新接电后退出。两项动作均可单独启用，并通过配置文件调整。,计划任务重复运行保护：将上次电源状态写入状态文件，并使用单实例锁避免前一次检查尚未结束时再次并行执行，减少重复处理和重复推送。"
+          "电源状态检测：计划任务每分钟读取一次 AC 连接状态和当前电量，并与上次保存的状态比较。检测到拔掉电源时立即推送断电提醒；重新接电时发送恢复通知，并停止电池供电期间的定时电量播报。",
+          "通知触发与频率控制：仅在拔电、接电恢复、达到配置的播报间隔或电量跌破阈值时发送消息。电池供电期间的播报间隔可在配置文件中调整，避免每分钟检查都产生一条通知。",
+          "低电量提醒状态：电量低于设定阈值后发送一次提醒并记录已通知状态，后续检查不重复发送；重新接通电源后自动清除该状态，为下一轮电池供电重新启用提醒。",
+          "可选电源保护动作：可以设置低于指定电量时自动休眠；也可以配置拔掉电源后启用 Windows 省电模式、重新接电后退出。两项动作均可单独启用，并通过配置文件调整。",
+          "计划任务重复运行保护：将上次电源状态写入状态文件，并使用单实例锁避免前一次检查尚未结束时再次并行执行，减少重复处理和重复推送。"
         ],
         "en": [
-          "Refined state checks for unplug, power restoration, and periodic charge reports to reduce duplicate alerts",
-          "Clarified one-shot low-battery alerts and automatic reset after AC is restored",
-          "Documented optional hibernation, power-saver integration, and protection against overlapping runs"
+          "电源状态检测：计划任务每分钟读取一次 AC 连接状态和当前电量，并与上次保存的状态比较。检测到拔掉电源时立即推送断电提醒；重新接电时发送恢复通知，并停止电池供电期间的定时电量播报。",
+          "通知触发与频率控制：仅在拔电、接电恢复、达到配置的播报间隔或电量跌破阈值时发送消息。电池供电期间的播报间隔可在配置文件中调整，避免每分钟检查都产生一条通知。",
+          "低电量提醒状态：电量低于设定阈值后发送一次提醒并记录已通知状态，后续检查不重复发送；重新接通电源后自动清除该状态，为下一轮电池供电重新启用提醒。",
+          "可选电源保护动作：可以设置低于指定电量时自动休眠；也可以配置拔掉电源后启用 Windows 省电模式、重新接电后退出。两项动作均可单独启用，并通过配置文件调整。",
+          "计划任务重复运行保护：将上次电源状态写入状态文件，并使用单实例锁避免前一次检查尚未结束时再次并行执行，减少重复处理和重复推送。"
         ]
       },
       "type": "app",
       "status": {
         "zh": "可用",
-        "en": "Available"
+        "en": "可用"
       },
       "tags": [
         "PowerShell",
@@ -335,15 +342,15 @@
       "id": "campus-auto-login",
       "name": {
         "zh": "Campus Auto Login 校园网自动认证",
-        "en": "Campus Auto Login"
+        "en": "Campus Auto Login 校园网自动认证"
       },
       "description": {
         "zh": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。",
-        "en": "Automatic Ruijie ePortal login for campus networks, so startup and reconnects need no manual sign-in."
+        "en": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。"
       },
       "details": {
         "zh": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。",
-        "en": "An automatic login script for Ruijie ePortal campus portals. It fires at startup, at user logon, and every 15 minutes. Each run fetches a normal website and inspects the response body length to decide whether the machine is really online — many campus gateways whitelist the OS connectivity-probe domains, so trusting the status code alone causes false positives. When unauthenticated, it extracts the session queryString (including parameters such as wlanuserip and wlanacname) from the portal redirect, then posts the credentials to the ePortal login endpoint with double URL encoding and reads the JSON result. If already online it exits without touching anything; failures are logged, and parameter-related errors trigger automatic retries. Built only on the PowerShell that ships with Windows: no third-party dependencies, no registry writes, no services. Ruijie ePortal only — other portal systems (Dr.COM, Srun, H3C) use different endpoints and are not supported."
+        "en": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。"
       },
       "features": {
         "zh": [
@@ -357,20 +364,20 @@
           "账号只存本地配置文件，不外传"
         ],
         "en": [
-          "Runs at startup, at logon and every 15 minutes",
-          "Checks response body length instead of trusting probe-domain whitelisting",
-          "Extracts the session queryString from the portal redirect automatically",
-          "Double URL encoding to match the ePortal endpoint requirements",
-          "Exits immediately when already online, avoiding redundant requests",
-          "Tiered failure handling with automatic retry on parameter errors",
-          "Runs silently: no console flashes, no registry writes, no services",
-          "Credentials stay in a local config file and are never sent elsewhere"
+          "开机、登录、每 15 分钟自动巡检",
+          "检查返回正文长度，避免门户探测域名放行造成误判",
+          "自动截取门户跳转里的 queryString 会话参数",
+          "参数双重 URL 编码，兼容 ePortal 的接口要求",
+          "已在线时直接退出，不做多余请求",
+          "失败分级处理，参数错误自动重试",
+          "静默运行，不闪窗、不写注册表、不装服务",
+          "账号只存本地配置文件，不外传"
         ]
       },
       "type": "app",
       "status": {
         "zh": "可用",
-        "en": "Available"
+        "en": "可用"
       },
       "tags": [
         "PowerShell",
@@ -393,15 +400,15 @@
       "id": "hotspot-guard",
       "name": {
         "zh": "hotspot-guard 热点守护",
-        "en": "hotspot-guard"
+        "en": "hotspot-guard 热点守护"
       },
       "description": {
         "zh": "让 Windows 移动热点保持开启，同时把无线网卡的接口度量调高，确保笔记本插着网线时默认路由永远走有线。",
-        "en": "Keeps the Windows Mobile Hotspot switched on and pushes Wi-Fi down the routing order, so a laptop with a cable plugged in always uses the wired connection as its default route."
+        "en": "让 Windows 移动热点保持开启，同时把无线网卡的接口度量调高，确保笔记本插着网线时默认路由永远走有线。"
       },
       "details": {
         "zh": "Hotspot Guard 解决两个经常同时出现的问题：Windows 移动热点会自己关闭，以及笔记本插着网线却走了无线。\n热点方面，它每 20 秒检查一次状态，只要不是 On 就调用系统的 WinRT 接口重新开启——走的是设置界面同一个 API，而不是模拟点击，所以稳定且不受窗口焦点影响。\n路由方面，它把无线网卡的接口度量调到 9000、有线压到 10。Windows 选择默认路由时先比路由度量、再比接口度量，两者都是越小越优先，因此只要插着网线就必然走有线；网线拔掉后无线会自动接替，不会出现\"完全没有网络\"的空窗。这对绑定有线 IP 的校园网认证尤其关键——那类环境里无线抢走默认路由会导致\"连着网线却上不了网\"。\n由于 Windows 更新或网卡驱动有时会重置网络配置，脚本还会每 10 分钟复查一次度量，发现被改回去就重新设置。网卡名称不写死：无线按 802.11 类型识别，有线按\"非无线、非蓝牙、非虚拟、且拥有默认网关\"的物理网卡识别，也能在配置文件里手动指定。\n它只动接口度和热点开关，不删除路由、不修改 DNS、不碰代理设置，所以不会把网络搞坏。",
-        "en": "1"
+        "en": "Hotspot Guard 解决两个经常同时出现的问题：Windows 移动热点会自己关闭，以及笔记本插着网线却走了无线。\n热点方面，它每 20 秒检查一次状态，只要不是 On 就调用系统的 WinRT 接口重新开启——走的是设置界面同一个 API，而不是模拟点击，所以稳定且不受窗口焦点影响。\n路由方面，它把无线网卡的接口度量调到 9000、有线压到 10。Windows 选择默认路由时先比路由度量、再比接口度量，两者都是越小越优先，因此只要插着网线就必然走有线；网线拔掉后无线会自动接替，不会出现\"完全没有网络\"的空窗。这对绑定有线 IP 的校园网认证尤其关键——那类环境里无线抢走默认路由会导致\"连着网线却上不了网\"。\n由于 Windows 更新或网卡驱动有时会重置网络配置，脚本还会每 10 分钟复查一次度量，发现被改回去就重新设置。网卡名称不写死：无线按 802.11 类型识别，有线按\"非无线、非蓝牙、非虚拟、且拥有默认网关\"的物理网卡识别，也能在配置文件里手动指定。\n它只动接口度和热点开关，不删除路由、不修改 DNS、不碰代理设置，所以不会把网络搞坏。"
       },
       "features": {
         "zh": [
@@ -417,7 +424,16 @@
           "10. 提供 -Status 只读检查，可先看清网卡、路由和热点状态再动手"
         ],
         "en": [
-          "1"
+          "1. 每 20 秒检查一次热点状态，关闭后自动重新开启",
+          "2. 通过 WinRT 官方接口开关热点，不模拟点击，稳定可靠",
+          "3. 无线网卡度量设为 9000、有线设为 10，默认路由始终优先有线",
+          "4. 每 10 分钟复查接口度量，被 Windows 或驱动改回来自动重设",
+          "5. 网卡按类型自动识别（802.11 判无线，非蓝牙非虚拟且有网关的有线判有线），也可手动指定",
+          "6. 无线网卡被系统禁用时，尝试自动重新启用",
+          "7. 单实例锁，避免定时任务重复拉起导致常驻进程堆积",
+          "8. 静默运行，不闪控制台窗口",
+          "9. 只调接口度量与热点开关，不删路由、不改 DNS、不碰代理设置",
+          "10. 提供 -Status 只读检查，可先看清网卡、路由和热点状态再动手"
         ]
       },
       "updates": {
@@ -428,13 +444,16 @@
           "修复一键桥接启动网页桥接失败问题"
         ],
         "en": [
-          "1"
+          "新增图形化网站界面",
+          "一键启动终端",
+          "一键卸载终端",
+          "修复一键桥接启动网页桥接失败问题"
         ]
       },
       "type": "app",
       "status": {
         "zh": "可用",
-        "en": "1"
+        "en": "可用"
       },
       "tags": [
         "PowerShell",
@@ -448,6 +467,84 @@
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
       "linkLabel": "VIEW DETAILS ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png"
+    },
+    {
+      "id": "quark-downloader",
+      "name": {
+        "zh": "夸克下载器",
+        "en": "夸克下载器"
+      },
+      "description": {
+        "zh": "整合夸克网盘、LinkSwift 解析与 BitComet 下载引擎的 Windows 桌面下载管理器，支持原生网盘文件管理、一键下载与按周循环的自动追更下载。",
+        "en": "整合夸克网盘、LinkSwift 解析与 BitComet 下载引擎的 Windows 桌面下载管理器，支持原生网盘文件管理、一键下载与按周循环的自动追更下载。"
+      },
+      "details": {
+        "zh": "夸克下载器（Quark Downloader）是一款面向 Windows 的桌面下载管理器，把夸克网盘的浏览、解析与 BitComet 下载引擎整合到同一个窗口里。应用基于 Electron 45、React 19、TypeScript 与 SQLite 构建，主窗口采用无边框设计，支持液态玻璃、磨砂玻璃与原版三套主题。\n\n内置夸克网盘原生主页：默认展示由应用自主渲染的文件管理页面，数据来自内置 WebContentsView 中夸克网盘页面自身发出的 file/sort 请求与响应（通过 CDP 监听捕获），支持文件夹进入/返回、面包屑、刷新、分页加载更多、当前目录筛选、勾选与全选、单文件下载与一键下载，并可随时切换回原版夸克网页。点击「一键下载」后，应用自动解析夸克下载链接并提交给 BitComet，自动开始下载并监控完成，支持队列去重、失败重试与下载记录。\n\n自动下载模块按追更关键词定时读取 WPS 在线文档，匹配资源并转存到夸克网盘。每个关键词可设置按周循环的「最晚下载时间」（每周几 + HH:mm）：一周内每小时刷新文档并只转存最新文件；到期时对比已转存文件的画质，按集数分组选出最高画质，自动在夸克网盘重命名为「关键词第N集」，再提交 BitComet 下载。同一集只下载一次，下载完成后新资源继续转存、等待下一周对比。\n\n应用还提供系统托盘、开机启动、下载队列、下载记录、设置中心、日志脱敏、IPC 参数校验、独立会话隔离与 Windows DPAPI 密码加密等能力。夸克下载解析参考 LinkSwift（AGPL-3.0-or-later）实现，项目遵循 AGPL-3.0 许可。",
+        "en": "夸克下载器（Quark Downloader）是一款面向 Windows 的桌面下载管理器，把夸克网盘的浏览、解析与 BitComet 下载引擎整合到同一个窗口里。应用基于 Electron 45、React 19、TypeScript 与 SQLite 构建，主窗口采用无边框设计，支持液态玻璃、磨砂玻璃与原版三套主题。\n\n内置夸克网盘原生主页：默认展示由应用自主渲染的文件管理页面，数据来自内置 WebContentsView 中夸克网盘页面自身发出的 file/sort 请求与响应（通过 CDP 监听捕获），支持文件夹进入/返回、面包屑、刷新、分页加载更多、当前目录筛选、勾选与全选、单文件下载与一键下载，并可随时切换回原版夸克网页。点击「一键下载」后，应用自动解析夸克下载链接并提交给 BitComet，自动开始下载并监控完成，支持队列去重、失败重试与下载记录。\n\n自动下载模块按追更关键词定时读取 WPS 在线文档，匹配资源并转存到夸克网盘。每个关键词可设置按周循环的「最晚下载时间」（每周几 + HH:mm）：一周内每小时刷新文档并只转存最新文件；到期时对比已转存文件的画质，按集数分组选出最高画质，自动在夸克网盘重命名为「关键词第N集」，再提交 BitComet 下载。同一集只下载一次，下载完成后新资源继续转存、等待下一周对比。\n\n应用还提供系统托盘、开机启动、下载队列、下载记录、设置中心、日志脱敏、IPC 参数校验、独立会话隔离与 Windows DPAPI 密码加密等能力。夸克下载解析参考 LinkSwift（AGPL-3.0-or-later）实现，项目遵循 AGPL-3.0 许可。"
+      },
+      "features": {
+        "zh": [
+          "原生夸克网盘主页：文件夹进入/返回、面包屑、刷新、分页加载更多、当前目录筛选、勾选与全选、单文件下载与一键下载，可随时切换回原版夸克网页",
+          "一键下载：自动解析夸克下载链接并提交 BitComet，自动开始下载并监控完成，支持队列去重、失败重试与下载记录",
+          "自动下载：定时读取 WPS 在线文档，按追更关键词匹配资源并自动转存到夸克网盘",
+          "按周循环的最晚下载时间：可自定义每周哪一天、哪个时间；一周内每小时刷新文档并只转存，到期对比画质、自动重命名并下载最高画质",
+          "集数解析与同集去重：兼容 S01E06、第2季第6集、EP06、06-4k、火旺.06 等命名，同一集只下载一次",
+          "自动重命名：到期选中的文件在夸克网盘重命名为「关键词第N集」，同名冲突自动处理，失败回退原文件名",
+          "画质评分与选择：按分辨率、HDR、码率、文件大小等维度评分，同集自动选择最高画质",
+          "BitComet 旧版 WebUI 集成：任务列表、提交、暂停/恢复、删除、打开保存目录，按文件名与大小匹配任务",
+          "系统托盘与开机启动：关闭/最小化隐藏到托盘，托盘菜单显示主窗口或退出",
+          "三套主题与安全隔离：液态玻璃/磨砂玻璃/原版主题；contextIsolation + sandbox + CSP、独立会话、IPC 参数校验、DPAPI 密码加密与日志脱敏"
+        ],
+        "en": [
+          "原生夸克网盘主页：文件夹进入/返回、面包屑、刷新、分页加载更多、当前目录筛选、勾选与全选、单文件下载与一键下载，可随时切换回原版夸克网页",
+          "一键下载：自动解析夸克下载链接并提交 BitComet，自动开始下载并监控完成，支持队列去重、失败重试与下载记录",
+          "自动下载：定时读取 WPS 在线文档，按追更关键词匹配资源并自动转存到夸克网盘",
+          "按周循环的最晚下载时间：可自定义每周哪一天、哪个时间；一周内每小时刷新文档并只转存，到期对比画质、自动重命名并下载最高画质",
+          "集数解析与同集去重：兼容 S01E06、第2季第6集、EP06、06-4k、火旺.06 等命名，同一集只下载一次",
+          "自动重命名：到期选中的文件在夸克网盘重命名为「关键词第N集」，同名冲突自动处理，失败回退原文件名",
+          "画质评分与选择：按分辨率、HDR、码率、文件大小等维度评分，同集自动选择最高画质",
+          "BitComet 旧版 WebUI 集成：任务列表、提交、暂停/恢复、删除、打开保存目录，按文件名与大小匹配任务",
+          "系统托盘与开机启动：关闭/最小化隐藏到托盘，托盘菜单显示主窗口或退出",
+          "三套主题与安全隔离：液态玻璃/磨砂玻璃/原版主题；contextIsolation + sandbox + CSP、独立会话、IPC 参数校验、DPAPI 密码加密与日志脱敏"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "最晚下载时间升级为按周循环：支持自定义每周几 + 时间，一周内每小时刷新 WPS 文档并只转存，到期对比画质、自动重命名并下载",
+          "新增「转存文件对比」列表：展示每个转存文件的集数、画质评分、状态、重命名结果与跳过原因",
+          "新增夸克网盘文件重命名能力：到期自动重命名为「关键词第N集」，同名冲突自动处理，失败回退原文件名",
+          "侧边栏左下角新增作者名 ZombieMaster",
+          "新增使用说明、报错疑难解答与可交互系统架构图文档"
+        ],
+        "en": [
+          "最晚下载时间升级为按周循环：支持自定义每周几 + 时间，一周内每小时刷新 WPS 文档并只转存，到期对比画质、自动重命名并下载",
+          "新增「转存文件对比」列表：展示每个转存文件的集数、画质评分、状态、重命名结果与跳过原因",
+          "新增夸克网盘文件重命名能力：到期自动重命名为「关键词第N集」，同名冲突自动处理，失败回退原文件名",
+          "侧边栏左下角新增作者名 ZombieMaster",
+          "新增使用说明、报错疑难解答与可交互系统架构图文档"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "已完成",
+        "en": "已完成"
+      },
+      "tags": [
+        "Electron",
+        "React",
+        "TypeScript",
+        "SQLite",
+        "BitComet",
+        "夸克网盘",
+        "Windows"
+      ],
+      "featured": true,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/quark-downloader/quark-downloader-project.zip",
+      "linkLabel": "下载项目 ↗",
+      "architectureHtml": "assets/embeds/quark-downloader-architecture-2.html",
+      "cover": "assets/images/projects/quark-downloader-architecture.png"
     }
   ],
   "plugins": [
@@ -459,7 +556,7 @@
       },
       "description": {
         "zh": "让系统滚动更细腻自然的交互实验。",
-        "en": "An interaction experiment for smoother system-wide scrolling."
+        "en": "让系统滚动更细腻自然的交互实验。"
       },
       "platforms": [
         "Windows"
@@ -495,11 +592,11 @@
       },
       "description": {
         "zh": "研究玻璃材质与响应式卡片布局",
-        "en": "Exploring glass materials and responsive card layouts"
+        "en": "研究玻璃材质与响应式卡片布局"
       },
       "status": {
         "zh": "进行中",
-        "en": "In progress"
+        "en": "进行中"
       }
     },
     {
@@ -540,7 +637,7 @@
     },
     "description": {
       "zh": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
-      "en": "A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations."
+      "en": "一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。"
     },
     "interests": [
       "AI",
@@ -558,7 +655,7 @@
       "id": "wechat",
       "name": {
         "zh": "微信",
-        "en": "WeChat"
+        "en": "微信"
       },
       "handle": "zombie-master",
       "url": "",

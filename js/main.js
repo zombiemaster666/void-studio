@@ -71,6 +71,7 @@
     themeBtn.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = next; storage.set("void-theme", next); updateThemeIcon();
+      if (typeof applyModalFrameTheme === "function") applyModalFrameTheme();
     });
     setLang(lang);
     const motionRange=document.getElementById("motionRange"),motionValue=document.getElementById("motionValue");
@@ -175,23 +176,67 @@
     });
     projectGrid.addEventListener("keydown",event=>{const card=event.target.closest(".project");if(!card||event.target!==card||!["Enter"," "].includes(event.key))return;event.preventDefault();if(visualModeActive){if(card.dataset.visualLevel==="1")expandVisualModeCard(card);else openProjectModal(card);}else if(canExpandProject(card))toggleProjectCard(card);else openProjectModal(card);});
     const projectModal=document.getElementById("projectModal");
+    const modalFrame=document.getElementById("projectModalFrame");
+    const modalEmbedFallback=document.getElementById("projectModalEmbedFallback");
+    let modalFrameObserver=null;
+    function applyModalFrameTheme(doc){
+      if(!doc){try{doc=modalFrame.contentDocument;}catch(_){return;}}
+      if(!doc||!doc.documentElement)return;
+      try{
+        const dark=document.documentElement.dataset.theme==="dark";
+        const vars=dark
+          ?"--text:#f3f4f6;--muted:#cbd5e1;--subtle:#94a3b8;--faint:#64748b;--border:rgba(255,255,255,.18);--grid:rgba(255,255,255,.18);--accent:#60a5fa;--surface:rgba(255,255,255,.07);--chart-1:#60a5fa;--chart-2:#a78bfa;--chart-3:#22d3ee;--chart-4:#34d399;--chart-5:#fbbf24;--chart-6:#f87171;--chart-7:#f472b6;--chart-8:#a3e635;"
+          :"--text:#111827;--muted:#374151;--subtle:#4b5563;--faint:#6b7280;--border:rgba(255,255,255,.55);--grid:rgba(255,255,255,.55);--accent:#2563eb;--surface:rgba(255,255,255,.26);--chart-1:#2563eb;--chart-2:#7c3aed;--chart-3:#0891b2;--chart-4:#059669;--chart-5:#d97706;--chart-6:#dc2626;--chart-7:#db2777;--chart-8:#65a30d;";
+        let style=doc.getElementById("void-studio-embed-theme");
+        if(!style){style=doc.createElement("style");style.id="void-studio-embed-theme";doc.head.appendChild(style);}
+        style.textContent=":root{"+vars+"}html,body{background:transparent!important;scrollbar-width:none!important;}.diagram{background:transparent!important;}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}";
+      }catch(_){}
+    }
+    modalFrame.addEventListener("load",()=>{
+      if(modalFrameObserver){modalFrameObserver.disconnect();modalFrameObserver=null;}
+      let doc;try{doc=modalFrame.contentDocument;}catch(_){return;}
+      if(!doc||!doc.documentElement)return;
+      applyModalFrameTheme(doc);
+      if(!doc.__voidPointerBound){
+        doc.__voidPointerBound=true;
+        doc.addEventListener("pointermove",event=>{
+          if(event.pointerType==="touch")return;
+          const panel=projectModal.querySelector(".project-modal");if(!panel)return;
+          const frameRect=modalFrame.getBoundingClientRect();
+          applyPointerShift(panel,frameRect.left+event.clientX,frameRect.top+event.clientY);
+        },{passive:true});
+        doc.addEventListener("pointerleave",()=>{
+          const panel=projectModal.querySelector(".project-modal");if(panel)resetPanel(panel);
+        },{passive:true});
+      }
+      const fit=()=>{const body=doc.body;const height=Math.max(320,body?body.scrollHeight:doc.documentElement.scrollHeight);modalFrame.style.height=height+"px";};
+      fit();
+      if(window.ResizeObserver&&doc.body){modalFrameObserver=new ResizeObserver(fit);modalFrameObserver.observe(doc.body);}
+      setTimeout(fit,120);
+    });
     let modalProjectCard=null;
     function openProjectModal(card){
       const project=(siteContent.projects||[]).find(item=>item.id===card.dataset.id);if(!project)return;
       modalProjectCard=card;if(visualModeActive)card.dataset.visualLevel="3";
-      const name=localized(project.name),cover=safeAsset(project.cover),features=localized(project.features).split(/\r?\n/).map(item=>item.trim()).filter(Boolean),updates=localized(project.updates).split(/\r?\n/).map(item=>item.trim()).filter(Boolean),detail=localized(project.details);
+      const name=localized(project.name),features=localized(project.features).split(/\r?\n/).map(item=>item.trim()).filter(Boolean),updates=localized(project.updates).split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
       const listMarkup=(items,empty)=>items.length?`<ul>${items.map(item=>`<li>${escapeHtml(item)}</li>`).join("")}</ul>`:`<p>${escapeHtml(empty)}</p>`;
-      document.getElementById("projectModalImage").innerHTML=cover?`<img src="${escapeHtml(cover)}" alt="${escapeHtml(name)}">`:`<div class="project-modal-placeholder">VOID<br><span>PROJECT / ${escapeHtml(String(project.id||"").toUpperCase())}</span></div>`;
       document.getElementById("projectModalTitle").textContent=name;
-      document.getElementById("projectModalDescription").textContent=localized(project.description);
-      document.getElementById("projectModalDetails").textContent=detail;
-      document.getElementById("projectModalLongDetails").hidden=!detail;
       document.getElementById("projectModalFeatures").innerHTML=listMarkup(features,lang==="zh"?"暂未填写功能说明":"No feature notes yet");
       document.getElementById("projectModalUpdates").innerHTML=listMarkup(updates,lang==="zh"?"暂未填写更新记录":"No update notes yet");
       document.getElementById("projectModalStatus").textContent=localized(project.status);
       document.getElementById("projectModalTags").innerHTML=(project.tags||[]).map(tag=>`<span class="tag">${escapeHtml(tag)}</span>`).join("");
       const link=document.getElementById("projectModalLink"),href=safeHref(project.href);link.href=href;link.textContent=project.linkLabel|| (lang==="zh"?"打开项目 ↗":"OPEN PROJECT ↗");link.hidden=href==="#";
       const downloadLink=document.getElementById("projectModalDownload"),download=safeDownload(project.downloadUrl);downloadLink.classList.toggle("is-unavailable",!download);downloadLink.setAttribute("aria-disabled",String(!download));downloadLink.href=download||"#";downloadLink.removeAttribute("target");downloadLink.removeAttribute("rel");downloadLink.removeAttribute("download");if(download.startsWith("assets/"))downloadLink.setAttribute("download","");else if(download){downloadLink.target="_blank";downloadLink.rel="noreferrer";}
+      const architecture=safeAsset(project.architectureHtml);
+      if(architecture&&/\.html?$/i.test(architecture)){
+        modalEmbedFallback.hidden=true;modalEmbedFallback.innerHTML="";
+        modalFrame.hidden=false;
+        if(modalFrame.getAttribute("src")!==architecture){modalFrame.style.height="";modalFrame.setAttribute("src",architecture);}
+      }else{
+        modalFrame.hidden=true;modalFrame.removeAttribute("src");modalFrame.style.height="";
+        modalEmbedFallback.hidden=false;
+        modalEmbedFallback.innerHTML=`<div class="project-modal-embed-empty">${escapeHtml(lang==="zh"?"暂无架构图":"No architecture diagram yet")}</div>`;
+      }
       projectModal.hidden=false;document.body.classList.add("modal-open");requestAnimationFrame(()=>projectModal.classList.add("is-open"));document.getElementById("projectModalClose").focus();
     }
     function closeProjectModal(){if(projectModal.hidden)return;projectModal.classList.remove("is-open");document.body.classList.remove("modal-open");if(visualModeActive&&modalProjectCard){modalProjectCard.dataset.visualLevel="2";modalProjectCard.classList.add("expanded");modalProjectCard.setAttribute("aria-expanded","true");}modalProjectCard=null;setTimeout(()=>{projectModal.hidden=true;},260);}
@@ -206,13 +251,17 @@
     if("IntersectionObserver" in window){const navObserver=new IntersectionObserver(entries=>{const current=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(current)setActiveNav(current.target.id);},{rootMargin:"-24% 0px -62% 0px",threshold:[0,.12,.3,.55]});navLinks.forEach(link=>{const section=document.querySelector(link.getAttribute("href"));if(section)navObserver.observe(section);});}
     const interactivePanelSelector=".glass,header nav a,.filters .filter";
     function resetPanel(panel){panel.style.transform="";panel.style.setProperty("--pointer-shift-x","0px");panel.style.setProperty("--pointer-shift-y","0px");panel.style.setProperty("--px","50%");panel.style.setProperty("--py","50%");}
+    function applyPointerShift(panel,clientX,clientY){
+      if(!panel)return;
+      const r=panel.getBoundingClientRect();if(!r.width||!r.height)return;
+      const x=clientX-r.left,y=clientY-r.top,maxShift=Number(motionRange.value)*.8;
+      if(!panel.matches(".project-modal")){panel.style.setProperty("--px",`${x}px`);panel.style.setProperty("--py",`${y}px`);}
+      panel.style.setProperty("--pointer-shift-x",`${((x/r.width)-.5)*2*maxShift}px`);panel.style.setProperty("--pointer-shift-y",`${((y/r.height)-.5)*2*maxShift}px`);
+    }
     document.addEventListener("pointermove",e=>{
       if(e.pointerType==="touch")return;
       const panel=e.target.closest?.(interactivePanelSelector);if(!panel)return;
-      const r=panel.getBoundingClientRect();if(!r.width||!r.height)return;
-      const x=e.clientX-r.left,y=e.clientY-r.top,maxShift=Number(motionRange.value)*.8;
-      if(!panel.matches(".project-modal")){panel.style.setProperty("--px",`${x}px`);panel.style.setProperty("--py",`${y}px`);}
-      panel.style.setProperty("--pointer-shift-x",`${((x/r.width)-.5)*2*maxShift}px`);panel.style.setProperty("--pointer-shift-y",`${((y/r.height)-.5)*2*maxShift}px`);
+      applyPointerShift(panel,e.clientX,e.clientY);
     },{passive:true});
     document.addEventListener("pointerout",e=>{
       const panel=e.target.closest?.(interactivePanelSelector);
@@ -248,7 +297,7 @@
     }));
 
     function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
-    function localized(value){if(Array.isArray(value))return value.join("\n");if(value&&typeof value==="object")return String(value[lang]??value.en??value.zh??"");return String(value??"");}
+    function localized(value){if(Array.isArray(value))return value.join("\n");if(value&&typeof value==="object"){const picked=value[lang]??value.en??value.zh??"";return Array.isArray(picked)?picked.join("\n"):String(picked);}return String(value??"");}
     function siteValue(path){return path.split(".").reduce((value,key)=>value?.[key],siteContent);}
     function safeAsset(value){const path=String(value??"");return path.startsWith("assets/")&&!path.includes("..")&&!path.includes("\\")?path:"";}
     function safeHref(value){const href=String(value??"").trim();return href.startsWith("#")||/^https?:\/\//i.test(href)?href:"#";}

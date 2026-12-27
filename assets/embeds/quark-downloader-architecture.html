@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quark Downloader 系统架构图</title>
+<style>
+  :root {
+    --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+    --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+    --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+    --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+    --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+    --text-2xs: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+      --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+      --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+      --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+  .tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+  .tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .tabs button:hover { color: var(--text); background: var(--grid); }
+  .tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .diagram { background: var(--surface); }
+  .noscript { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; color: var(--muted); }
+  .foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+  @media print { .tabs { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Quark Downloader 系统架构图</h1>
+  <p class="sub">版本 0.1.0 · 作者 ZombieMaster · Electron 45 + React 19 + TypeScript + SQLite + WebContentsView + BitComet WebUI</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" data-key="arch" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="自动下载流程" data-key="flow" aria-selected="false">自动下载流程</button>
+    <button type="button" role="tab" data-view="数据与接口" data-key="data" aria-selected="false">数据与接口</button>
+  </div>
+  <noscript><div class="noscript">请启用 JavaScript（或使用 Chrome / Edge 浏览器打开本文件）以查看可切换的交互式架构图。</div></noscript>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="Quark Downloader 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图与软件内「自动下载」模块的实际实现一致；详细功能与规则见 docs/使用说明.md，报错与解决办法见 docs/报错疑难解答.md。</div>
+</div>
+<script>
+window.visual = { render: function (el, markup) { el.innerHTML = markup; } };
+</script>
+<script>
+
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const state = { view: '系统架构' };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)',
+    muted: 'var(--muted)',
+    subtle: 'var(--subtle)',
+    faint: 'var(--faint)',
+    border: 'var(--border)',
+    grid: 'var(--grid)',
+    accent: 'var(--accent)',
+    surface: 'var(--surface)',
+    c1: 'var(--chart-1)',
+    c2: 'var(--chart-2)',
+    c3: 'var(--chart-3)',
+    c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)',
+    c6: 'var(--chart-6)',
+    c7: 'var(--chart-7)',
+    c8: 'var(--chart-8)'
+  };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function charW(ch, fs) {
+    return ch.charCodeAt(0) > 255 ? fs : fs * 0.56;
+  }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) {
+          if (buf) { tokens.push(buf); buf = ''; }
+          tokens.push(ch);
+        } else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') {
+          buf += ch;
+          tokens.push(buf);
+          buf = '';
+        } else {
+          buf += ch;
+        }
+      }
+      if (buf) tokens.push(buf);
+      let line = '';
+      let w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) {
+          lines.push(line.trimEnd());
+          line = '';
+          w = 0;
+        }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) {
+            const cw = charW(ch, fs);
+            if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; }
+            line += ch;
+            w += cw;
+          }
+        } else {
+          line += tok;
+          w += tw;
+        }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) {
+      for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    }
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) {
+      out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    }
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) {
+      out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono });
+      ty += titleFs + 2.5;
+    }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) {
+      out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono });
+      ty += lineH;
+    }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '';
+    let rowY = y;
+    let maxH = 0;
+    let col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg;
+      if (c.h > maxH) maxH = c.h;
+      col += 1;
+      if (col === cols || i === cards.length - 1) {
+        rowY += maxH + gap;
+        maxH = 0;
+        col = 0;
+      }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '渲染进程 Renderer', 'React 19 · TypeScript 5.9 · Tailwind CSS 4 · Framer Motion · contextIsolation + sandbox + CSP', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '页面 Pages', accent: C.c1, lines: ['网盘浏览 PanPage · 下载任务 TasksPage', '下载队列 QueuePage · 自动下载 AutoPage', '下载记录 HistoryPage · 设置中心 SettingsPage'] },
+      { title: '组件 Components', accent: C.c1, lines: ['TitleBar · Sidebar（导航 + BitComet/夸克状态 + 作者 ZombieMaster）', 'Toggle · PageHeader · EmptyState'] },
+      { title: '状态与 API', accent: C.c1, lines: ['useHashRoute（#/pan #/tasks #/queue #/auto #/history #/settings）', 'useSettings（设置上下文）', 'window.api（contextBridge 暴露）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('window.api.* 调用（contextBridge 暴露）'); y += 22;
+
+    h = header('2', 'Preload', 'contextBridge 只暴露最小接口 window.api；渲染进程无 Node 权限', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'window.api 命名空间', accent: C.c2, lines: ['window · quark · pan · queue · bitcomet · workflow', 'history · settings · logs · app · dialog · auto'] },
+      { title: 'IPC 通道', accent: C.c2, lines: ['请求：ipcRenderer.invoke → ipcMain.handle', '事件：auto:changed · quark:state · pan:snapshot · window:maximized'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('IPC invoke / handle（调用来源校验 + validate* 参数校验）'); y += 22;
+
+    h = header('3', '主进程 Main（Electron 45）', '应用生命周期、窗口与视图、IPC、隐藏 WPS 读取窗口、托盘、安全存储', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'ipc.ts', accent: C.c3, lines: ['注册 IPC handler；校验调用来源与参数（validateSettingsPatch / validateAutoDeadline / validateAutoKeywordPatch / validateAutoSettingsPatch …）'] },
+      { title: 'main.ts', accent: C.c3, lines: ['应用生命周期、单实例锁、数据库初始化、服务装配、托盘、开机启动、窗口事件'] },
+      { title: 'window.ts', accent: C.c3, lines: ['无边框主窗口；contextIsolation + sandbox + CSP；安全基线'] },
+      { title: 'quarkView.ts', accent: C.c3, lines: ['WebContentsView 内嵌夸克网盘；persist:quark 会话；导航白名单（*.quark.cn / *.uc.cn）；禁止弹窗'] },
+      { title: 'wpsReader.ts', accent: C.c3, lines: ['persist:wps 隐藏窗口（1400×1000）；chunk-chasing 滚动收集 + mergeWpsBlocks 合并；约 30s 读取 976 条'] },
+      { title: 'tray.ts · security.ts · secureStore.ts', accent: C.c3, lines: ['托盘图标与菜单；域名白名单 / 外链校验 / 脱敏；safeStorage（Windows DPAPI）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('服务调用（AutoDownloadService / Workflow / BitComet / Quark / Database）'); y += 22;
+
+    h = header('4', '服务层 Services（主进程内）', '自动下载 · 夸克 · 下载 · BitComet · 数据库 · 共享类型/校验/时间计算', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '自动下载 auto', accent: C.c4, lines: ['AutoDownloadService（调度 / 检查 / 匹配 / 转存 / 到期评估 / 重命名 / 监控）', 'WpsDocumentParser · WpsTextMerger · MovieMatcher · QualitySelector', 'LatestFileSelector · EpisodeParser · QuarkShareTransfer'] },
+      { title: '夸克 quark', accent: C.c4, lines: ['QuarkSession（fetch + credentials）', 'QuarkFileListService（CDP 监听 file/sort）', 'QuarkAdapter · FileSelector · DownloadParser · LinkSwiftCore'] },
+      { title: '下载 download', accent: C.c4, lines: ['DownloadWorkflowService（一键下载：解析 → 提交 → 自动开始）', 'DownloadQueueService（入队 / 解析 / 重试）', 'ParseStore'] },
+      { title: 'BitComet', accent: C.c4, lines: ['BitCometService（状态 / 任务 / 提交 / 暂停 / 恢复 / 删除 / 打开目录）', 'BitCometClient（旧版 WebUI API）· XmlParser'] },
+      { title: '数据库 database', accent: C.c4, lines: ['Database（SQLite WAL + 迁移）', 'Settings / Task / Queue / History / Log / Auto Repository', 'SecureStore（DPAPI 加密）'] },
+      { title: '共享 shared', accent: C.c4, lines: ['types.ts（领域类型）· api.ts（API 契约）', 'validation.ts（IPC 参数校验）· deadline.ts（按周循环时间计算）', 'redaction.ts（日志脱敏）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('服务 → 外部接口 / 数据（HTTP · WebContentsView · SQLite · 文件系统 · DPAPI）'); y += 22;
+
+    h = header('5', '外部系统与数据', '夸克网盘 · WPS 在线文档 · BitComet WebUI · SQLite · 本地文件系统 · Windows DPAPI', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '夸克网盘', accent: C.c5, lines: ['pan.quark.cn（登录 / 文件列表）', 'drive-pc.quark.cn / drive-h.quark.cn', '分享 token / detail / save / task · file/rename · file/sort · file/delete · 下载解析'] },
+      { title: 'WPS 在线文档', accent: C.c5, lines: ['kdocs.cn（persist:wps 隐藏窗口）', '日期分组 / 条目标题 / 夸克分享链接', '约 976 条 / 162 日期分组 / 896 分享'] },
+      { title: 'BitComet WebUI', accent: C.c5, lines: ['http://127.0.0.1:1235（或局域网）', '/panel/task_list_xml · task_add_httpftp_result', '/panel/task_action · task_delete · task_detail'] },
+      { title: 'SQLite 数据库', accent: C.c5, lines: ['%APPDATA%/Quark Downloader/quark-downloader.db', '11 张表：settings · download_tasks · download_history · download_queue · app_logs · auto_keywords · auto_checks · auto_resources · auto_tasks · auto_history · auto_transferred_files'] },
+      { title: '本地文件系统', accent: C.c5, lines: ['下载目录（默认系统下载文件夹，可设置如 H:\\电影）', '托盘图标 resources/tray.png'] },
+      { title: 'Windows DPAPI', accent: C.c5, lines: ['Electron safeStorage 加密 BitComet 密码', '密文存于 settings 表，不写入日志'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+
+    const noteLines = wrap('安全边界：contextIsolation + sandbox + CSP · persist:quark / persist:wps 独立会话 · Cookie/Token 不落日志、不暴露渲染进程 · IPC 来源与参数校验 · 日志脱敏', cw, 10.5);
+    for (const l of noteLines) {
+      out += textEl(pad, y + 10, l, { fs: 10.5, fill: C.subtle });
+      y += 14;
+    }
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    let y = pad;
+    let out = defs();
+    const addBox = function (spec, gapAfter) {
+      const c = card(pad, y, cw, spec);
+      out += c.svg;
+      y += c.h;
+      if (gapAfter) {
+        out += vArrow(W / 2, y, y + gapAfter);
+        y += gapAfter;
+      }
+    };
+    addBox({ title: '① 调度器 AutoDownloadService', accent: C.c1, lines: ['启动 1.5s 首次检查 · 默认每 60 分钟 · 存在按周循环关键词时生效间隔 = min(设置, 60 分钟)', '暂停/恢复 · 失败退避（2 次 / 15 分钟起，2 的幂，上限=生效间隔）· 同一时间只运行一个检查'] }, 14);
+    addBox({ title: '② 读取 WPS 文档 wpsReader', accent: C.c1, lines: ['persist:wps 隐藏窗口（1400×1000）· chunk-chasing 滚动收集 + mergeWpsBlocks 合并', '约 30s / 976 条 / 162 日期分组 / 896 分享 · 条目数骤降保护（<50% 重试一次）'] }, 14);
+    addBox({ title: '③ 解析与匹配 WpsDocumentParser + MovieMatcher', accent: C.c1, lines: ['日期分组 / 条目标题 / 夸克链接（pan.quark.cn/s/<pwdId>，pwd，夸克 2）', '归一化 · exact / fuzzy / pending · 指纹 quark:<pwdId>'] }, 0);
+
+    const branchLeft = { title: '④A 未设置最晚下载时间', accent: C.c2, lines: ['QualitySelector 选最高画质候选 → QuarkShareTransfer 转存', 'LatestFileSelector 只选最新 1 个视频 → DownloadWorkflowService.runOneClick → BitComet → 监控完成'] };
+    const branchRight = { title: '④B 设置了最晚下载时间（按周循环）', accent: C.c3, lines: ['processDeadlineKeyword：所有高置信度资源分别转存（允许并存任务）', '记录 auto_transferred_files（季/集、画质评分）→ 任务停在「已转存」，不提交 BitComet'] };
+    if (cw >= 560) {
+      const gap = 8;
+      const bw = (cw - gap) / 2;
+      const branchTop = y + 16;
+      const left = card(pad, branchTop, bw, branchLeft);
+      const right = card(pad + bw + gap, branchTop, bw, branchRight);
+      const bh = Math.max(left.h, right.h);
+      const midY = y + 7;
+      out += '<line x1="' + (W / 2) + '" y1="' + y + '" x2="' + (W / 2) + '" y2="' + midY + '" stroke="' + C.subtle + '" stroke-width="1.2"/>';
+      out += '<line x1="' + (pad + bw / 2) + '" y1="' + midY + '" x2="' + (pad + bw + gap + bw / 2) + '" y2="' + midY + '" stroke="' + C.subtle + '" stroke-width="1.2"/>';
+      out += '<line x1="' + (pad + bw / 2) + '" y1="' + midY + '" x2="' + (pad + bw / 2) + '" y2="' + branchTop + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      out += '<line x1="' + (pad + bw + gap + bw / 2) + '" y1="' + midY + '" x2="' + (pad + bw + gap + bw / 2) + '" y2="' + branchTop + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      out += left.svg + right.svg;
+      y = branchTop + bh;
+      const mergeY = y + 7;
+      out += '<line x1="' + (pad + bw / 2) + '" y1="' + y + '" x2="' + (pad + bw / 2) + '" y2="' + mergeY + '" stroke="' + C.subtle + '" stroke-width="1.2"/>';
+      out += '<line x1="' + (pad + bw + gap + bw / 2) + '" y1="' + y + '" x2="' + (pad + bw + gap + bw / 2) + '" y2="' + mergeY + '" stroke="' + C.subtle + '" stroke-width="1.2"/>';
+      out += '<line x1="' + (pad + bw / 2) + '" y1="' + mergeY + '" x2="' + (pad + bw + gap + bw / 2) + '" y2="' + mergeY + '" stroke="' + C.subtle + '" stroke-width="1.2"/>';
+      out += '<line x1="' + (W / 2) + '" y1="' + mergeY + '" x2="' + (W / 2) + '" y2="' + (mergeY + 14) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      y = mergeY + 16;
+    } else {
+      out += vArrow(W / 2, y, y + 14); y += 16;
+      const left = card(pad, y, cw, branchLeft); out += left.svg; y += left.h + 12;
+      out += vArrow(W / 2, y, y + 14); y += 16;
+      const right = card(pad, y, cw, branchRight); out += right.svg; y += right.h + 12;
+      out += vArrow(W / 2, y, y + 14); y += 16;
+    }
+    addBox({ title: '⑤ 到期前：每小时刷新', accent: C.c3, lines: ['生效检查间隔 ≤ 60 分钟 → 重复 ②–④B；到期前只转存不下载'] }, 14);
+    addBox({ title: '⑥ 每 15 秒监控：processDeadlines → isDeadlineDue', accent: C.c4, lines: ['按每周几 + HH:mm 与 last_deadline_at 判断到期；应用重启/错过到期补做一次'] }, 14);
+    addBox({ title: '⑦ 到期评估 evaluateKeywordDeadline', accent: C.c4, lines: ['回填旧任务文件 → 过滤辅助文件（字幕/种子/图片/nfo）→ 按 episodeKey 分组', '同集跳过（已下载/下载中/等待重试）→ 选最高画质（qualityScore → size → name）', '夸克重命名「关键词第N集」（23008 冲突处理；失败回退原名）→ 提交 BitComet（全部选中文件）', '更新 last_deadline_at 与关键词状态'] }, 14);
+    addBox({ title: '⑧ 下载完成 syncActiveTasks（每 15 秒）', accent: C.c5, lines: ['按「文件名 + 大小」匹配 BitComet 任务 → 全部 100% → 任务 completed → 选中文件 downloaded → 关键词 completed'] }, 14);
+    addBox({ title: '⑨ 下一周', accent: C.c5, lines: ['新资源继续只转存，等下一个到期日再对比；同一集只下载一次（已下载/下载中/等待重试跳过）'] }, 0);
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const section = function (title, sub) {
+      let s = textEl(pad, y + 12, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad, y + 26, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 34 : 20 };
+    };
+    let h = section('SQLite 表（11 张）', '数据库：%APPDATA%/Quark Downloader/quark-downloader.db（WAL 模式，启动时自动迁移）');
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'settings', titleMono: true, accent: C.c1, lines: ['键值：应用设置 / 自动下载设置 / BitComet 密码密文（DPAPI）'] },
+      { title: 'download_tasks', titleMono: true, accent: C.c1, lines: ['一键下载任务：状态、BitComet 任务号、保存路径、错误'] },
+      { title: 'download_history', titleMono: true, accent: C.c1, lines: ['下载历史：状态、保存路径、失败原因、完成时间'] },
+      { title: 'download_queue', titleMono: true, accent: C.c1, lines: ['下载队列：文件、状态、优先级、错误'] },
+      { title: 'app_logs', titleMono: true, accent: C.c1, lines: ['应用日志（写入前自动脱敏）'] },
+      { title: 'auto_keywords', titleMono: true, accent: C.c2, lines: ['关键词、enabled、download_deadline（星期 HH:mm）、last_deadline_at、last_status、last_message'] },
+      { title: 'auto_checks', titleMono: true, accent: C.c2, lines: ['WPS 检查记录：状态、文档版本、条目数、摘要/错误'] },
+      { title: 'auto_resources', titleMono: true, accent: C.c2, lines: ['文档资源：指纹、片名、分享、画质评分、匹配状态、原因'] },
+      { title: 'auto_tasks', titleMono: true, accent: C.c2, lines: ['自动下载任务：转存、文件列表、BitComet 任务号、状态'] },
+      { title: 'auto_history', titleMono: true, accent: C.c2, lines: ['自动下载历史：转存/下载状态、保存路径、错误'] },
+      { title: 'auto_transferred_files', titleMono: true, accent: C.c2, lines: ['keyword_id、fid、file_name、season、episode、episode_key、quality_score、status、renamed_to'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('外部接口', '夸克网盘 API · WPS 在线文档 · BitComet 旧版 WebUI');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '夸克分享 / 文件 API', accent: C.c3, lines: ['POST sharepage/token → GET sharepage/detail → POST sharepage/save → GET task', 'POST file/rename（同名冲突 23008）· GET file/sort · POST file/delete', '下载解析：drive-pc.quark.cn（每批 15 个、批间 1 秒、并发 1–10）'] },
+      { title: 'WPS 在线文档', accent: C.c3, lines: ['kdocs.cn（persist:wps 隐藏窗口，只允许 *.kdocs.cn）', '日期分组 / 条目标题 / 夸克分享链接'] },
+      { title: 'BitComet WebUI', accent: C.c3, lines: ['/panel/task_list_xml · /panel/task_add_httpftp_result', '/panel/task_action · /panel/task_delete · /panel/task_detail'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('安全边界', '');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '进程隔离', accent: C.c4, lines: ['contextIsolation + sandbox + CSP；渲染进程无 Node 权限；preload 只暴露 window.api'] },
+      { title: '会话隔离', accent: C.c4, lines: ['persist:quark（夸克登录）与 persist:wps（WPS 读取）独立会话；Cookie/Token 不落日志、不暴露渲染进程'] },
+      { title: '校验与加密', accent: C.c4, lines: ['IPC 来源 + 参数校验；导航白名单 *.quark.cn / *.uc.cn / *.kdocs.cn；BitComet 密码 DPAPI 加密；日志脱敏'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+    return { markup: out, height: y + pad };
+  }
+
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const result = state.view === '自动下载流程' ? drawFlow(W) : state.view === '数据与接口' ? drawData(W) : drawArch(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    if (window.visual && window.visual.render) window.visual.render(svg, result.markup);
+    else svg.innerHTML = result.markup;
+  }
+
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const keyToView = { arch: '系统架构', flow: '自动下载流程', data: '数据与接口' };
+  const viewToKey = { '系统架构': 'arch', '自动下载流程': 'flow', '数据与接口': 'data' };
+  function setView(view, updateHash) {
+    if (!viewToKey[view]) view = '系统架构';
+    state.view = view;
+    tabs.forEach(function (b) {
+      const on = b.getAttribute('data-view') === view;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (updateHash) {
+      try { history.replaceState(null, '', '#' + viewToKey[view]); } catch (e) {}
+    }
+    draw();
+  }
+  tabs.forEach(function (btn) {
+    btn.addEventListener('click', function () { setView(btn.getAttribute('data-view'), true); });
+    btn.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      const idx = tabs.indexOf(btn);
+      const next = tabs[(idx + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      setView(next.getAttribute('data-view'), true);
+    });
+  });
+  const initialKey = (location.hash || '').replace('#', '');
+  const initialView = keyToView[initialKey] || '系统架构';
+  state.view = initialView;
+  tabs.forEach(function (b) {
+    const on = b.getAttribute('data-view') === initialView;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+
+</script>
+</body>
+</html>
