@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskMaster 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TaskMaster 系统架构图</h1>
+  <p class="sub">版本 1.3.0 · 作者 ZOMBIEMASTER · Python 3.12 · PySide6 · pywin32 · SQLite</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="任务扫描流程" aria-selected="false">任务扫描流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+    <button type="button" role="tab" data-view="安全与权限" aria-selected="false">安全与权限</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="TaskMaster 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图与 TaskMaster V1.3 实际模块、数据流和安全规则一致；系统层级为基于任务定义元数据的启发式估算，不代表对运行时指令的逐条追踪。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+    let h = header('1', '渲染层 Renderer', 'PySide6 界面、主题与交互反馈', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '主窗口与标题栏', accent: C.c1, lines: ['MainWindow / TitleBar / Sidebar', '筛选栏、统计、作者信息、主题切换'] },
+      { title: '任务卡片与详情', accent: C.c1, lines: ['TaskCard / DetailPanel', '用途说明、系统层级、执行信息、触发器'] },
+      { title: '对话框与反馈', accent: C.c1, lines: ['ConfirmDialog / MessageDialog', 'BackupManagerDialog / OperationLogDialog'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('信号与槽 · 后台 FunctionWorker 执行扫描和任务操作'); y += 22;
+    h = header('2', '业务服务层 Service', '任务管理、分类洞察、备份恢复与安全规则', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'TaskMasterService', accent: C.c2, lines: ['扫描、启停、备份、删除、恢复', '分类覆盖、设置与操作日志'] },
+      { title: 'TaskSchedulerService', accent: C.c2, lines: ['Windows Task Scheduler COM 封装', '任务枚举、读取、注册、删除'] },
+      { title: '分类与洞察', accent: C.c2, lines: ['classifier.py / insight.py', '来源分类、用途说明、系统层级评分'] },
+      { title: 'XML 与备份', accent: C.c2, lines: ['taskxml.py / backup.py', '原生任务 XML 解析、重写、校验'] },
+      { title: '权限与路径', accent: C.c2, lines: ['permissions.py / paths.py', '管理员检测、UAC 提权、可写目录回退'] },
+      { title: '发布者识别', accent: C.c2, lines: ['publisher.py', '文件发布者、产品名与脚本路径识别'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('调用 COM API · 读写本地 SQLite、XML 备份与日志'); y += 22;
+    h = header('3', '数据与系统层 Storage & OS', 'Windows 任务计划程序与本地持久化', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Windows 任务计划程序', accent: C.c3, lines: ['COM API / IRegisteredTask', '读取、注册、删除、启停任务'] },
+      { title: 'SQLite 数据库', accent: C.c3, lines: ['data/taskmaster.db', '分类覆盖、设置、操作日志'] },
+      { title: '备份与日志', accent: C.c3, lines: ['Backups/*.xml / logs/taskmaster.log', 'UTF-16 任务 XML、轮转日志'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+    let h = header('1', '启动与准备', '加载主题、初始化服务与本地存储', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '启动入口', accent: C.c1, lines: ['启动.bat / run.py / app.py', '创建 QApplication，加载应用图标'] },
+      { title: '主题解析', accent: C.c1, lines: ['theme.py', '读取 theme_mode，默认跟随 Windows 应用主题'] },
+      { title: '服务初始化', accent: C.c1, lines: ['TaskMasterService', '打开 SQLite，准备备份与日志目录'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('QTimer.singleShot 启动后台扫描，界面先显示加载状态'); y += 22;
+    h = header('2', '扫描与解析', '后台线程枚举任务并读取任务定义', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '后台扫描', accent: C.c2, lines: ['FunctionWorker', '不阻塞界面，持续报告扫描进度'] },
+      { title: 'COM 枚举', accent: C.c2, lines: ['TaskSchedulerService.scan', '遍历任务文件夹与全部任务'] },
+      { title: '读取任务', accent: C.c2, lines: ['read_task / taskxml', '读取 XML、动作、触发器、主体、发布者'] },
+      { title: '异常兜底', accent: C.c2, lines: ['access_error / issues', '权限不足或读取失败不导致整次扫描崩溃'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('逐任务分析：来源分类 → 用途说明 → 系统层级评分'); y += 22;
+    h = header('3', '分类与展示', '合并手动覆盖并渲染任务列表', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '来源分类', accent: C.c3, lines: ['classify_task', '综合路径、创建者、执行程序、COM、触发器'] },
+      { title: '用途与层级', accent: C.c3, lines: ['apply_insight', '生成用途说明、系统层级评分与评估依据'] },
+      { title: '手动覆盖', accent: C.c3, lines: ['category_overrides', 'SQLite 覆盖自动分类，可恢复自动识别'] },
+      { title: '渲染列表', accent: C.c3, lines: ['TaskCard / DetailPanel', '卡片注释、层级徽标、筛选与搜索'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+    let h = header('1', '外部接口', 'Windows COM、任务 XML 与本地文件系统', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'Windows Task Scheduler COM', accent: C.c1, lines: ['IRegisteredTask / ITaskFolder', 'GetTasks、GetTask、RegisterTask、DeleteTask'] },
+      { title: '任务 XML', accent: C.c1, lines: ['Task version 1.2', 'Actions / Triggers / Principals / Settings'] },
+      { title: '文件系统', accent: C.c1, lines: ['data / Backups / logs', '程序目录优先，不可写时回退 LOCALAPPDATA'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('服务层封装为数据模型与持久化操作'); y += 22;
+    h = header('2', '数据模型', '任务、洞察、备份与操作结果', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'TaskInfo', accent: C.c2, lines: ['name / path / full_path', 'actions / triggers / principal / classification'] },
+      { title: 'TaskInsight', accent: C.c2, lines: ['purpose / purpose_source', 'system_level / score / reasons'] },
+      { title: 'BackupInfo', accent: C.c2, lines: ['task_name / file_path / valid', 'XML 备份元数据'] },
+      { title: 'OperationResult', accent: C.c2, lines: ['action / task / result / message', '操作结果与日志'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('SQLite 持久化与 XML 备份文件'); y += 22;
+    h = header('3', 'SQLite 与设置', '分类覆盖、界面设置、操作审计与备份', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'category_overrides', accent: C.c3, lines: ['task_key / task_path', 'category / updated_at', '手动分类覆盖'] },
+      { title: 'settings', accent: C.c3, lines: ['key / value', 'window_geometry、nav_key、category_filter', 'status_filter、level_filter、theme_mode'] },
+      { title: 'operation_log', accent: C.c3, lines: ['timestamp / action / task_name / task_path', 'result / message / detail / username / is_admin', '操作审计'] },
+      { title: '备份文件', accent: C.c3, lines: ['Backups/<任务名>.xml', 'UTF-16 XML，重名追加序号'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawSecurity(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+    let h = header('1', '权限边界', '标准权限与管理员权限的能力范围', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '标准权限', accent: C.c1, lines: ['读取当前用户可访问的任务', '修改系统任务时提示以管理员身份重启'] },
+      { title: '管理员权限', accent: C.c1, lines: ['permissions.py / UAC 提权', '可管理全部计划任务'] },
+      { title: '系统任务保护', accent: C.c1, lines: ['is_system_protected', '系统分类或系统命名空间任务受保护'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('操作前校验权限与风险，确认后才执行'); y += 22;
+    h = header('2', '删除与禁用保护', '二次确认、自动备份与高风险确认', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '删除二次确认', accent: C.c2, lines: ['显示任务名称与完整路径', '确认后才执行删除'] },
+      { title: '自动备份', accent: C.c2, lines: ['删除前导出 XML 备份', '备份失败可取消或确认继续'] },
+      { title: '系统任务删除', accent: C.c2, lines: ['非管理员禁止删除', '管理员需两次确认并勾选风险确认'] },
+      { title: '禁用风险提醒', accent: C.c2, lines: ['禁用系统任务前提示风险', '不提供批量删除系统任务'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('恢复前校验 XML 与目标路径，覆盖必须确认'); y += 22;
+    h = header('3', '恢复与数据安全', '备份校验、覆盖保护与本地存储边界', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '恢复校验', accent: C.c3, lines: ['validate_task_xml / inspect_backup_file', '校验 XML 与目标路径'] },
+      { title: '覆盖保护', accent: C.c3, lines: ['目标存在时阻止直接覆盖', '必须勾选确认后才允许覆盖'] },
+      { title: '本地存储', accent: C.c3, lines: ['SQLite + XML + 日志', '不常驻后台、不开机自启、不自动执行任务'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '任务扫描流程': drawFlow,
+    '数据与接口': drawData,
+    '安全与权限': drawSecurity
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
