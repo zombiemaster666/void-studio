@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuarkDrop 系统架构图</title>
+<style>
+  :root {
+    --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+    --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+    --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+    --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+    --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+      --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+      --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+      --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+  .tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+  .tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .tabs button:hover { color: var(--text); background: var(--grid); }
+  .tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .diagram { background: var(--surface); }
+  .foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>QuarkDrop 系统架构图</h1>
+  <p class="sub">版本 1.3.0 · 作者 ZombieMaster · Electron 45 + React 19 + TypeScript + Tailwind CSS 4 + SQLite + WebContentsView</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="上传流程" aria-selected="false">上传流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="QuarkDrop 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图根据 QuarkDrop 的实际实现绘制；详细功能与接口验证记录见项目内 README.md 与 docs/TECHNICAL_ANALYSIS.md。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const state = { view: '系统架构' };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)',
+    muted: 'var(--muted)',
+    subtle: 'var(--subtle)',
+    faint: 'var(--faint)',
+    border: 'var(--border)',
+    grid: 'var(--grid)',
+    accent: 'var(--accent)',
+    surface: 'var(--surface)',
+    c1: 'var(--chart-1)',
+    c2: 'var(--chart-2)',
+    c3: 'var(--chart-3)',
+    c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)',
+    c6: 'var(--chart-6)',
+    c7: 'var(--chart-7)',
+    c8: 'var(--chart-8)'
+  };
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function charW(ch, fs) {
+    return ch.charCodeAt(0) > 255 ? fs : fs * 0.56;
+  }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) {
+          if (buf) { tokens.push(buf); buf = ''; }
+          tokens.push(ch);
+        } else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') {
+          buf += ch;
+          tokens.push(buf);
+          buf = '';
+        } else {
+          buf += ch;
+        }
+      }
+      if (buf) tokens.push(buf);
+      let line = '';
+      let w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) {
+          lines.push(line.trimEnd());
+          line = '';
+          w = 0;
+        }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) {
+            const cw = charW(ch, fs);
+            if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; }
+            line += ch;
+            w += cw;
+          }
+        } else {
+          line += tok;
+          w += tw;
+        }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) {
+      for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    }
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) {
+      out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    }
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) {
+      out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono });
+      ty += titleFs + 2.5;
+    }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) {
+      out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono });
+      ty += lineH;
+    }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '';
+    let rowY = y;
+    let maxH = 0;
+    let col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg;
+      if (c.h > maxH) maxH = c.h;
+      col += 1;
+      if (col === cols || i === cards.length - 1) {
+        rowY += maxH + gap;
+        maxH = 0;
+        col = 0;
+      }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '渲染层 Renderer', 'React 19 · TypeScript 5.9 · Tailwind CSS 4 · Framer Motion · contextIsolation + sandbox + CSP', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '页面 Pages', accent: C.c1, lines: ['首页 HomePage（拖拽上传 + 项目与版本 + 上传队列 + 文件列表 + 最近上传记录 + 网盘文件面板）', '项目管理 ProjectsPage · 分享结果 SharePage', '网盘文件 PanPage（原生 + 夸克原版网页）· 设置 SettingsPage'] },
+      { title: '组件 Components', accent: C.c1, lines: ['PanPanel（首页右下角网盘文件面板）', 'Sidebar（导航 + 实时上传进度卡片 + 账号状态）', 'TitleBar · Toggle · Modal · CopyButton · PageHeader · EmptyState'] },
+      { title: '状态与 API', accent: C.c1, lines: ['useHashRoute（#/home #/projects #/share #/pan #/settings）', 'useSettings · useAccounts · useToast', 'window.api（contextBridge 暴露）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('window.api.* 调用（contextBridge 暴露）'); y += 22;
+
+    h = header('2', 'Preload', 'contextBridge 只暴露最小接口 window.api；渲染进程无 Node 权限', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'window.api 命名空间', accent: C.c2, lines: ['window · quark · account · pan · upload · projects', 'settings · logs · app · clipboard · files · dialog'] },
+      { title: 'IPC 通道', accent: C.c2, lines: ['请求：ipcRenderer.invoke → ipcMain.handle', '事件：upload:tasks · upload:shareReady · pan:snapshot · projects:changed · account:changed · quark:state · window:maximized'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('IPC invoke / handle（调用来源校验 + validate* 参数校验）'); y += 22;
+
+    h = header('3', '主进程 Main（Electron 45）', '应用生命周期、窗口与内嵌夸克视图、IPC、安全策略、安全存储', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'main.ts', accent: C.c3, lines: ['应用生命周期、单实例锁、数据库初始化、服务装配、账号切换、项目扫描'] },
+      { title: 'window.ts', accent: C.c3, lines: ['无边框主窗口；contextIsolation + sandbox + CSP；窗口图标 resources/icon.png'] },
+      { title: 'quarkView.ts', accent: C.c3, lines: ['WebContentsView 内嵌夸克网盘原网页；按账号切换持久化分区；导航白名单（*.quark.cn / *.uc.cn）'] },
+      { title: 'ipc.ts', accent: C.c3, lines: ['注册 IPC handler；校验调用来源与参数（validate*）；上传 / 网盘 / 项目 / 设置 / 账号 / 日志 / 剪贴板 / 对话框'] },
+      { title: 'security.ts · secureStore.ts', accent: C.c3, lines: ['域名白名单 / 外链校验 / 脱敏；safeStorage（Windows DPAPI）加密固定提取码'] },
+      { title: 'fsUtils.ts', accent: C.c3, lines: ['本地文件与目录扫描辅助；路径校验'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('服务调用（UploadQueueService / PanService / AccountService / QuarkProjectScanner / Database）'); y += 22;
+
+    h = header('4', '服务层 Services（主进程内）', '上传队列 · 夸克接口 · 项目识别 · 数据库 · 共享类型/校验/脱敏', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '上传 upload', accent: C.c4, lines: ['UploadQueueService（队列 / 真实进度 / 速度 / 剩余时间 / 暂停继续 / 重试 / 验证 / 分享 / 历史）'] },
+      { title: '夸克 quark', accent: C.c4, lines: ['QuarkSession（session.fetch 封装 + Cookie）· QuarkApi（列表 / 创建目录 / 删除 / 重命名 / 下载 / 搜索 / 任务轮询）', 'QuarkUploader（MD5+SHA1 哈希 / 秒传 / 4MB 分片上传 / 断点续传）', 'QuarkShareService（创建分享 / 验证分享 / 删除分享 / 提取码）', 'QuarkProjectMarker（标记文件解析 / 校验 / 读写）· QuarkProjectScanner（扫描 / 验证 / 修复）', 'AccountService（多账号独立分区）· PanService（原生网盘数据与隐藏过滤）· QuarkContext'] },
+      { title: '项目 project', accent: C.c4, lines: ['LocalScanner（本地文件 / 文件夹扫描）', 'ExeVersionReader（PowerShell 读取 EXE 版本信息）', 'ProjectDetector（项目名称 / 版本识别 / 冲突 / 版本建议）', 'VersionUtils（版本号归一化 / 递增 / 名称清洗）'] },
+      { title: '数据库 database', accent: C.c4, lines: ['AppDatabase（node:sqlite WAL + 迁移）', 'Settings / Account / Upload / Project / Log Repository', 'SecureStore（DPAPI 加密）'] },
+      { title: '共享 shared', accent: C.c4, lines: ['types.ts（领域类型）· api.ts（API 契约）', 'validation.ts（IPC 参数校验）· redaction.ts（日志脱敏）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('服务 → 外部接口 / 数据（HTTPS · WebContentsView · SQLite · 文件系统 · DPAPI）'); y += 22;
+
+    h = header('5', '外部系统与数据', '夸克网盘 · 内嵌夸克原网页 · SQLite · 本地文件系统 · Windows DPAPI', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '夸克网盘 API', accent: C.c5, lines: ['pan.quark.cn/account/info · drive-pc.quark.cn/1/clouddrive', 'file/sort · file（创建目录）· file/upload/pre · file/update/hash · file/upload/auth · file/upload/finish', 'file/download · file/delete · file/rename · file/search', 'share · task · share/password · share/delete · share/mypage/detail', 'drive-h.quark.cn/share/sharepage/token + detail（分享验证）'] },
+      { title: '内嵌夸克原网页', accent: C.c5, lines: ['WebContentsView 加载 https://pan.quark.cn/', 'persist:quark / persist:quark-<hex> 独立会话', '保留完整原版功能，不受原生页面过滤影响'] },
+      { title: 'SQLite 数据库', accent: C.c5, lines: ['%APPDATA%/QuarkDrop/quarkdrop.db', '7 张表：settings · accounts · upload_tasks · upload_files · upload_history · projects_cache · app_logs'] },
+      { title: '本地文件系统', accent: C.c5, lines: ['拖入的文件 / 文件夹（EXE、DLL、配置、资源文件）', 'resources/icon.png · icon.ico · tray.png'] },
+      { title: 'Windows DPAPI', accent: C.c5, lines: ['Electron safeStorage 加密固定提取码', '密文存于 settings 表，不写入日志'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+
+    const noteLines = wrap('安全边界：contextIsolation + sandbox + CSP · 每账号独立持久化分区 · Cookie/Token 不落日志、不暴露渲染进程 · IPC 来源与参数校验 · 日志脱敏 · 隐藏非 QD 只作用于原生页面', cw, 10.5);
+    for (const l of noteLines) {
+      out += textEl(pad, y + 10, l, { fs: 10.5, fill: C.subtle });
+      y += 14;
+    }
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    let y = pad;
+    let out = defs();
+    const addBox = function (spec, gapAfter) {
+      const c = card(pad, y, cw, spec);
+      out += c.svg;
+      y += c.h;
+      if (gapAfter) {
+        out += vArrow(W / 2, y, y + gapAfter);
+        y += gapAfter;
+      }
+    };
+    addBox({ title: '① 拖入与扫描 HomePage + LocalScanner', accent: C.c1, lines: ['拖入首页任意位置 / 选择文件夹 / 选择文件 → window.api.upload.scanPaths', '支持单个 / 多个文件、整个 / 多个文件夹；显示完整目录结构、文件数量与总大小', '单文件夹内容直接映射到版本目录；多根目录保留文件夹名作为子目录'] }, 14);
+    addBox({ title: '② 自动识别 ProjectDetector', accent: C.c1, lines: ['项目名称：文件夹名 > EXE 文件名 > 配置文件（package.json / .csproj / .sln / AssemblyInfo）', '版本号：EXE FileVersion / ProductVersion > 配置文件 / package.json / .NET > 文件名', '冲突检测与候选版本；无法识别时按历史版本建议下一个版本号（默认 v1.0）；手动修改优先'] }, 14);
+    addBox({ title: '③ 版本查重 checkVersion', accent: C.c1, lines: ['扫描根目录 [QD] 项目名 → 读取并验证标记文件 → 汇总已有版本（v1.0 与 v1.0.0 归一化）', '版本已存在 → 阻止上传并提示修改版本号；同名普通文件夹无法验证 → 提示处理或更换名称'] }, 14);
+    addBox({ title: '④ 入队与项目目录 UploadQueueService', accent: C.c2, lines: ['固化分享有效期与提取码设置（share_expired_type / passcode_mode / fixed_passcode）；任务按顺序执行', '根目录查找或创建 [QD] 项目名；新建时写入 quarkdrop-project.json（schema_version 1、project_id UUID）', '已有项目：读取并校验标记文件（project_id / project_name / tool_name / versions）'] }, 14);
+    addBox({ title: '⑤ 创建版本目录', accent: C.c2, lines: ['在项目目录下创建 vX.Y 版本目录；再次检查版本目录与标记记录是否已存在', '已存在 → 阻止并提示修改版本号，不覆盖已有版本'] }, 14);
+    addBox({ title: '⑥ 逐文件上传 QuarkUploader', accent: C.c3, lines: ['计算 MD5 + SHA1 → file/upload/pre → file/update/hash（finish=true 秒传）', '未命中秒传：file/upload/auth 授权 → 4MB 分片 PUT 到 OSS → CompleteMultipartUpload 合并 → file/upload/finish', '真实进度：按实际已发送字节统计；实时速度与剩余时间；失败按退避重试（最多 maxRetries 次，默认 3）'] }, 14);
+    addBox({ title: '⑦ 暂停 / 继续 / 取消与恢复', accent: C.c3, lines: ['暂停：中止当前分片请求并保留分片会话；继续：从已上传分片续传；取消：标记任务取消', '应用异常退出后重启：未完成任务恢复为已暂停，可继续（跳过已完成文件）或重新上传'] }, 14);
+    addBox({ title: '⑧ 上传验证', accent: C.c4, lines: ['回读版本目录远程目录树（最多 6 次 × 1 秒等待列表刷新）', '核对文件数量、相对路径与文件大小；不一致 → 明确失败原因并允许重试'] }, 14);
+    addBox({ title: '⑨ 更新项目标记文件', accent: C.c4, lines: ['上传临时文件 quarkdrop-project.json.qdtmp → 删除旧标记文件 → 重命名临时文件 → 回读校验', '写入版本记录：version、folder_name、file_count、total_size、upload_status、share_status、folder_fid'] }, 14);
+    addBox({ title: '⑩ 创建两条分享 QuarkShareService', accent: C.c5, lines: ['项目库分享：分享 [QD] 项目名 整个目录（含标记文件与全部历史版本）', '当前版本分享：分享 vX.Y 版本目录（含该版本完整运行文件与配套文件）', 'POST share → 轮询 task（status=2）→ POST share/password 获取 share_url / passcode / expired_at'] }, 14);
+    addBox({ title: '⑪ 分享验证与收尾', accent: C.c5, lines: ['sharepage/token + detail 验证两条分享可访问；单条失败可单独重试 retryShare', '更新标记文件分享状态与链接 → 写入上传历史 → 两条均成功自动复制两条链接（不含提取码）→ 通知界面刷新'] }, 0);
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const section = function (title, sub) {
+      let s = textEl(pad, y + 12, title, { fs: 13, fill: C.text, weight: 700 });
+      if (!sub) return { svg: s, h: 20 };
+      const subLines = wrap(sub, cw, 10.5);
+      for (let i = 0; i < subLines.length; i++) {
+        s += textEl(pad, y + 26 + i * 14, subLines[i], { fs: 10.5, fill: C.subtle });
+      }
+      return { svg: s, h: 34 + (subLines.length - 1) * 14 };
+    };
+    let h = section('SQLite 表（7 张）', '数据库：%APPDATA%/QuarkDrop/quarkdrop.db（WAL 模式，启动时自动迁移）');
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'settings', titleMono: true, accent: C.c1, lines: ['键值：应用设置 / 默认分享有效期 / 提取码模式 / 固定提取码密文（DPAPI）/ 隐藏非 QD 默认状态'] },
+      { title: 'accounts', titleMono: true, accent: C.c1, lines: ['账号槽位：id、label、uid、partition（persist:quark / persist:quark-<hex>）、active、创建时间'] },
+      { title: 'upload_tasks', titleMono: true, accent: C.c1, lines: ['上传任务：项目名、版本、状态、阶段、文件数、总大小、已上传、分享有效期、提取码模式、固定提取码、项目/版本分享状态与链接、错误'] },
+      { title: 'upload_files', titleMono: true, accent: C.c1, lines: ['任务文件：相对路径、文件名、大小、已上传大小、状态、重试次数、远程 fid、错误'] },
+      { title: 'upload_history', titleMono: true, accent: C.c1, lines: ['上传历史：项目名、版本、文件数、总大小、开始/完成时间、结果、两条分享链接与提取码、失败原因'] },
+      { title: 'projects_cache', titleMono: true, accent: C.c1, lines: ['项目缓存：项目 ID、项目名、文件夹 fid、状态（valid / unverified）、版本数、最新版本、分享状态、版本记录 JSON'] },
+      { title: 'app_logs', titleMono: true, accent: C.c1, lines: ['应用日志（写入前自动脱敏）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('项目标记文件 quarkdrop-project.json', '项目根目录下的身份与版本记录；更新采用临时文件 → 删除旧文件 → 重命名 → 回读校验');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '顶层字段', accent: C.c2, lines: ['schema_version: 1 · project_id: UUID · project_name · created_at · tool_name: QuarkDrop · tool_version · versions[]'] },
+      { title: '版本记录', accent: C.c2, lines: ['version · created_at · folder_name · file_count · total_size · upload_status · share_status · project_share_status · version_share_status · project_share_url · version_share_url · passcode · expired_at · folder_fid'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('夸克网盘接口', 'drive-pc.quark.cn/1/clouddrive（pr=ucpro&fr=pc）· drive-h.quark.cn（分享验证）');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '文件与目录', accent: C.c3, lines: ['GET file/sort（分页列表）· POST file（创建目录）· POST file/delete · POST file/rename · GET file/search · POST file/download'] },
+      { title: '上传', accent: C.c3, lines: ['POST file/upload/pre → POST file/update/hash（MD5+SHA1 秒传）→ POST file/upload/auth → PUT OSS 分片（4MB）→ CompleteMultipartUpload → POST file/upload/finish'] },
+      { title: '分享', accent: C.c3, lines: ['POST share（fid_list / title / url_type / expired_type / passcode）→ GET task 轮询 → POST share/password', 'POST share/delete（share_ids 数组）· GET share/mypage/detail · POST sharepage/token + detail（验证）'] },
+      { title: '有效期与提取码', accent: C.c3, lines: ['expired_type：1 永久 · 2 1 天 · 3 7 天 · 4 30 天', 'url_type：1 公开 / 2 带提取码；提取码模式：不设置 / 自动 4 位 / 固定 4 位'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('IPC 通道', 'preload 通过 contextBridge 暴露 window.api；主进程校验调用来源与参数');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '上传', accent: C.c4, lines: ['upload:scanPaths · upload:detect · upload:checkVersion · upload:start · upload:pause · upload:resume · upload:cancel · upload:retry · upload:retryShare · upload:listTasks · upload:getTask · upload:removeTask · upload:listHistory · upload:clearHistory'] },
+      { title: '网盘与项目', accent: C.c4, lines: ['pan:getSnapshot · pan:openFolder · pan:refresh · pan:loadMore · pan:search · pan:getFileInfo · pan:getDownloadUrl · pan:createShare · projects:list · projects:scan · projects:repair'] },
+      { title: '账号与设置', accent: C.c4, lines: ['account:list · account:add · account:switch · account:remove · account:refresh · settings:get · settings:update · logs:list · logs:clear · app:getInfo · app:openDataDir · app:openExternal · clipboard:writeText · dialog:chooseFiles · dialog:chooseFolder'] },
+      { title: '事件推送', accent: C.c4, lines: ['upload:tasks · upload:shareReady · pan:snapshot · projects:changed · account:changed · quark:state · window:maximized'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 10;
+
+    h = section('安全边界', '');
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '进程隔离', accent: C.c5, lines: ['contextIsolation + sandbox + CSP；渲染进程无 Node 权限；preload 只暴露 window.api'] },
+      { title: '会话隔离', accent: C.c5, lines: ['每个账号独立持久化分区（persist:quark / persist:quark-<hex>）；Cookie 由 Chromium 加密存储，不落日志、不暴露渲染进程'] },
+      { title: '校验与加密', accent: C.c5, lines: ['IPC 来源 + 参数校验；导航白名单 *.quark.cn / *.uc.cn；固定提取码 DPAPI 加密；日志脱敏；隐藏非 QD 只作用于原生页面'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '上传流程': drawFlow,
+    '数据与接口': drawData
+  };
+
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  let lastWidth = 0;
+
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const result = VIEWS[state.view](W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    if (!VIEWS[view]) view = '系统架构';
+    state.view = view;
+    tabs.forEach(function (b) {
+      const on = b.getAttribute('data-view') === view;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    draw();
+  }
+
+  tabs.forEach(function (btn) {
+    btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); });
+  });
+
+  window.addEventListener('resize', function () {
+    const w = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    if (w !== lastWidth) draw();
+  });
+
+  setView(state.view);
+})();
+</script>
+</body>
+</html>

@@ -1077,6 +1077,7 @@ COLLECTIONS = {
             ("href", "项目链接（URL 或 #板块）", "entry"),
             ("repository", "代码仓库链接（可留空）", "entry"),
             ("downloadUrl", "下载 ZIP 路径或 HTTPS（可留空）", "download"),
+            ("quarkUrl", "夸克网盘链接（可留空）", "entry"),
             ("linkLabel", "链接按钮文字", "entry"),
             ("cover", "封面资源路径（可留空）", "asset"),
         ],
@@ -1157,7 +1158,7 @@ def loc_pair(text: str = "") -> dict:
 def blank_item(target: str, number: int) -> dict:
     slug = f"new-{number}"
     if target == "projects":
-        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "details": loc_pair(), "architectureHtml": "", "features": loc_list(), "updates": loc_list(), "type": "app", "status": loc_pair(), "tags": [], "featured": False, "href": "#lab", "repository": "", "downloadUrl": "", "linkLabel": "VIEW DETAILS ↗", "cover": ""}
+        return {"id": slug, "name": loc_pair(), "description": loc_pair(), "details": loc_pair(), "architectureHtml": "", "features": loc_list(), "updates": loc_list(), "type": "app", "status": loc_pair(), "tags": [], "featured": False, "href": "#lab", "repository": "", "downloadUrl": "", "quarkUrl": "", "linkLabel": "VIEW DETAILS ↗", "cover": ""}
     if target == "plugins":
         return {"id": slug, "name": loc_pair(), "description": loc_pair(), "platforms": [], "version": "", "url": "", "repository": ""}
     if target == "laboratory":
@@ -1505,6 +1506,9 @@ class CollectionPage(ttk.Frame):
                 download = str(item.get("downloadUrl", ""))
                 if download and not (download.startswith("https://") or (download.startswith("assets/downloads/") and ".." not in download and "\\" not in download and download.lower().endswith(".zip") and (ROOT / download).is_file())):
                     raise ValueError(f"{item_id}: 下载项必须是 HTTPS 链接或网站 assets/downloads/ 下现有的 ZIP 文件。")
+                quark = str(item.get("quarkUrl", ""))
+                if quark and not quark.startswith("https://"):
+                    raise ValueError(f"{item_id}: 夸克网盘链接必须使用 HTTPS 地址。")
             if self.key == "plugins":
                 for field in ("url", "repository"):
                     link = str(item.get(field, ""))
@@ -2637,6 +2641,9 @@ class EditorApp:
             download=str(item.get("downloadUrl", ""))
             if download and not (download.startswith("https://") or (download.startswith("assets/downloads/") and ".." not in download and "\\" not in download and download.lower().endswith(".zip") and (download in asset_names or (ROOT / download).is_file()))):
                 raise ValueError("downloadUrl 必须是 HTTPS 地址，或 ZIP 中 / 网站 assets/downloads/ 下的 ZIP 文件。")
+            quark=str(item.get("quarkUrl", ""))
+            if quark and not quark.startswith("https://"):
+                raise ValueError("项目 quarkUrl 必须是 HTTPS 地址。")
             architecture=str(item.get("architectureHtml", ""))
             if architecture and not (architecture.startswith("assets/embeds/") and ".." not in architecture and "\\" not in architecture and architecture.lower().endswith((".html", ".htm")) and (architecture in asset_names or (ROOT / architecture).is_file())):
                 raise ValueError("architectureHtml 必须是 ZIP 中或网站 assets/embeds/ 下现有的 HTML 文件。")

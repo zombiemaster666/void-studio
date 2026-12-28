@@ -84,3 +84,4 @@ body.modal-open{overflow:hidden}
 #projectGrid[data-visual-mode="levels"] .project[data-visual-level="2"] .project-download{margin-top:10px}
 
 @media(max-width:680px){#projectGrid[data-visual-mode="levels"] .project[data-visual-level="2"][data-has-cover="true"]::before{display:none}#projectGrid[data-visual-mode="levels"] .project[data-visual-level="2"] .project-detail-cover{position:static!important;width:100%!important;height:auto!important;aspect-ratio:16/10!important;margin:0 0 10px!important}}
+#projectGrid[data-visual-mode="levels"] .project[data-visual-level="2"] .project-download,#projectGrid[data-visual-mode="levels"] .project[data-visual-level="3"] .project-download{display:none}

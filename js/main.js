@@ -15,7 +15,7 @@
         aboutCopy:"一个持续探索技术与创意交汇点的个人空间。这里展示的不只是完成品，也包括过程、尝试与迭代。",
         contactKicker:"DIRECT CHANNELS / 00",contactTitle:"联系作者",contactSub:"通过你常用的平台找到我。",wechatTitle:"微信",qqTitle:"QQ",telegramTitle:"Telegram",contactPending:"账号信息待补充",contactPendingButton:"等待账号信息",copyWechat:"复制微信号",copiedWechat:"已复制",openQzone:"打开 QQ 空间 ↗",openTelegram:"打开 Telegram ↗",
         filterAll:"全部",filterApps:"应用",filterPlugins:"插件",filterExperiments:"实验",motionTitle:"面板跟随幅度",motionLow:"微弱",motionHigh:"灵动",
-        projectExpand:"展开详情",projectClose:"收起详情",projectDetails:"项目介绍",projectLongDetails:"详细功能",projectFeatures:"主要功能",projectUpdates:"最近更新",projectDownload:"下载文件",projectNoDownload:"暂无下载",projectWebsite:"项目主页",projectRepository:"代码仓库",musicUnconfigured:"背景音乐尚未设置",musicPlay:"播放背景音乐",musicPause:"暂停背景音乐"
+        projectExpand:"展开详情",projectClose:"收起详情",projectDetails:"项目介绍",projectLongDetails:"详细功能",projectFeatures:"主要功能",projectUpdates:"最近更新",projectDownload:"下载文件",projectNoDownload:"暂无下载",projectSourceDownload:"下载源码",projectWebsite:"项目主页",projectRepository:"代码仓库",musicUnconfigured:"背景音乐尚未设置",musicPlay:"播放背景音乐",musicPause:"暂停背景音乐"
       },
       en: {
         navHome:"Home",navProjects:"Projects",navPlugins:"Plugins",navLab:"Lab",navAbout:"About",navContact:"Contact",
@@ -32,7 +32,7 @@
         aboutCopy:"A personal space exploring the intersection of technology and creativity. Not only finished products, but also the process, experiments and iterations.",
         contactKicker:"DIRECT CHANNELS / 00",contactTitle:"Contact the author",contactSub:"Find me on your preferred platform.",wechatTitle:"WeChat",qqTitle:"QQ",telegramTitle:"Telegram",contactPending:"Account details pending",contactPendingButton:"Waiting for account details",copyWechat:"Copy WeChat ID",copiedWechat:"Copied",openQzone:"Open QQ Zone ↗",openTelegram:"Open Telegram ↗",
         filterAll:"All",filterApps:"Apps",filterPlugins:"Plugins",filterExperiments:"Experiments",motionTitle:"Panel follow strength",motionLow:"Subtle",motionHigh:"Expressive",
-        projectExpand:"DETAILS",projectClose:"CLOSE DETAILS",projectDetails:"About this project",projectLongDetails:"Detailed overview",projectFeatures:"Key features",projectUpdates:"Latest updates",projectDownload:"Download",projectNoDownload:"Not available",projectWebsite:"Project website",projectRepository:"Source repository",musicUnconfigured:"Background music is not configured",musicPlay:"Play background music",musicPause:"Pause background music"
+        projectExpand:"DETAILS",projectClose:"CLOSE DETAILS",projectDetails:"About this project",projectLongDetails:"Detailed overview",projectFeatures:"Key features",projectUpdates:"Latest updates",projectDownload:"Download",projectNoDownload:"Not available",projectSourceDownload:"Download source",projectWebsite:"Project website",projectRepository:"Source repository",musicUnconfigured:"Background music is not configured",musicPlay:"Play background music",musicPause:"Pause background music"
       }
     };
     const storage = {
@@ -302,6 +302,7 @@
     function safeAsset(value){const path=String(value??"");return path.startsWith("assets/")&&!path.includes("..")&&!path.includes("\\")?path:"";}
     function safeHref(value){const href=String(value??"").trim();return href.startsWith("#")||/^https?:\/\//i.test(href)?href:"#";}
     function safeDownload(value){const url=String(value??"").trim();if(/^https:\/\//i.test(url))return url;if(url.startsWith("assets/downloads/")&&!url.includes("..")&&!url.includes("\\")&&url.toLowerCase().endsWith(".zip"))return url;return "";}
+    function safeExternal(value){const url=String(value??"").trim();return /^https:\/\//i.test(url)?url:"";}
     function renderSiteContent(){
       if(!siteContent)return;
       document.querySelectorAll("[data-content]").forEach(element=>{
@@ -320,9 +321,9 @@
         const cover=safeAsset(project.cover);
         const artwork=cover?`<div class="project-art"><img class="project-cover" src="${escapeHtml(cover)}" alt="${escapeHtml(name)}"></div>`:"";
         const detail=localized(project.details)||description;
-        const download=safeDownload(project.downloadUrl);
+        const quark=safeExternal(project.quarkUrl);
         const search=[name,localized(project.name?.zh),localized(project.name?.en),description,localized(project.description?.zh),localized(project.description?.en),detail,...(project.tags||[])].join(" ").toLowerCase();
-        const downloadMarkup=download?`<a class="project-download" href="${escapeHtml(download)}"${download.startsWith("assets/")?" download":" target=\"_blank\" rel=\"noreferrer\""}>⇩ ${escapeHtml(translations[lang].projectDownload)}</a>`:`<button class="project-download unavailable" type="button" disabled>⇩ ${escapeHtml(translations[lang].projectNoDownload)}</button>`;
+        const downloadMarkup=quark?`<a class="project-download" href="${escapeHtml(quark)}" target="_blank" rel="noreferrer">⇩ ${escapeHtml(translations[lang].projectDownload)}</a>`:`<button class="project-download unavailable" type="button" disabled>⇩ ${escapeHtml(translations[lang].projectNoDownload)}</button>`;
         const expandedArtwork=cover?`<div class="project-detail-cover"><img src="${escapeHtml(cover)}" alt="${escapeHtml(name)} 的项目封面" loading="lazy"></div>`:"";
         return `<article class="glass project${project.featured?" featured":""}" data-id="${escapeHtml(project.id||"")}" data-featured="${project.featured?"true":"false"}" data-type="${escapeHtml(project.type||"app")}" data-has-cover="${cover?"true":"false"}" data-search="${escapeHtml(search)}" tabindex="0" aria-expanded="false"><div class="project-top"><span class="pill">${escapeHtml(type)} · ${String(index+1).padStart(2,"0")}</span><span class="pill">● ${escapeHtml(status)}</span></div>${artwork}<h3>${escapeHtml(name)}</h3><p>${escapeHtml(description)}</p><div class="tags">${tags}</div><div class="project-details${cover?"":" no-cover"}" hidden>${expandedArtwork}<div class="project-detail-copy"><p>${escapeHtml(detail)}</p></div></div>${downloadMarkup}</article>`;
       }).join("");

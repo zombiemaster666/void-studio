@@ -102,6 +102,7 @@
       },
       "repository": "",
       "downloadUrl": "",
+      "quarkUrl": "",
       "cover": "",
       "architectureHtml": ""
     },
@@ -141,6 +142,7 @@
       },
       "repository": "",
       "downloadUrl": "assets/downloads/glassdesk/glassdesk-project-2.zip",
+      "quarkUrl": "",
       "cover": "assets/images/projects/屏幕截图 2026-12-24 080529.png"
     },
     {
@@ -180,6 +182,7 @@
       },
       "repository": "",
       "downloadUrl": "",
+      "quarkUrl": "",
       "cover": ""
     },
     {
@@ -218,6 +221,7 @@
       },
       "repository": "",
       "downloadUrl": "",
+      "quarkUrl": "",
       "cover": ""
     },
     {
@@ -263,6 +267,7 @@
       "cover": "assets/images/projects/屏幕截图 2026-12-22 140540.png",
       "repository": "",
       "downloadUrl": "assets/downloads/wallpaper-glass/wallpaper-glass-project.zip",
+      "quarkUrl": "",
       "updates": {
         "zh": [],
         "en": []
@@ -335,6 +340,7 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/battery-guard/battery-guard-project-3.zip",
+      "quarkUrl": "",
       "linkLabel": "DOWNLOAD ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-23 104556.png"
     },
@@ -389,6 +395,7 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
+      "quarkUrl": "",
       "linkLabel": "DOWNLOAD ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
       "updates": {
@@ -465,6 +472,7 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
+      "quarkUrl": "",
       "linkLabel": "VIEW DETAILS ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png"
     },
@@ -542,6 +550,7 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/quark-downloader/quark-downloader-project.zip",
+      "quarkUrl": "https://pan.quark.cn/s/ab178896aad4",
       "linkLabel": "下载项目 ↗",
       "architectureHtml": "assets/embeds/quark-downloader-architecture-2.html",
       "cover": "assets/images/projects/quark-downloader-architecture.png"
@@ -622,9 +631,89 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/quota-board/quota-board-project.zip",
+      "quarkUrl": "",
       "linkLabel": "下载完整项目 ↗",
       "cover": "assets/images/projects/quota-board.webp",
       "architectureHtml": "assets/embeds/quota-board-architecture.html"
+    },
+    {
+      "id": "quarkdrop",
+      "name": {
+        "zh": "QuarkDrop 夸克网盘智能上传与项目管理器",
+        "en": "QuarkDrop 夸克网盘智能上传与项目管理器"
+      },
+      "description": {
+        "zh": "面向 Windows 11 的夸克网盘智能上传与项目管理器：拖入文件或文件夹即可自动识别项目名称与版本号，按「[QD] 项目名」与「vX.Y」版本目录上传到夸克网盘，上传验证后自动创建项目库与当前版本两条分享链接，并支持项目版本管理、网盘文件浏览与上传历史。",
+        "en": "面向 Windows 11 的夸克网盘智能上传与项目管理器：拖入文件或文件夹即可自动识别项目名称与版本号，按「[QD] 项目名」与「vX.Y」版本目录上传到夸克网盘，上传验证后自动创建项目库与当前版本两条分享链接，并支持项目版本管理、网盘文件浏览与上传历史。"
+      },
+      "details": {
+        "zh": "QuarkDrop（夸克网盘智能上传与项目管理器）是一款面向 Windows 11 的夸克网盘上传与项目管理工具。应用基于 Electron 45、React 19、TypeScript、Tailwind CSS 4 与 SQLite 构建，主窗口采用无边框设计，界面为冰蓝液态玻璃风格，延续 Quark Downloader 的技术栈与登录态管理方式。\n\n首页即上传工作台：把单个/多个文件或整个/多个文件夹拖入首页任意位置，应用自动扫描目录结构并识别项目名称（文件夹名 > EXE 文件名 > 配置文件）与版本号（EXE 版本信息 > package.json / .NET 项目文件 > 文件名），给出识别来源、冲突提示与版本建议，手动修改优先。上传队列按顺序执行任务，采用 4MB 分片上传与分片级续传，按实际已发送字节统计真实进度、实时速度与剩余时间，支持暂停/继续/取消/重试；上传完成后回读远程目录树，核对文件数量、相对路径与文件大小。\n\n项目目录与标记文件：应用自动在夸克网盘根目录创建或复用「[QD] 项目名」项目目录，并在其中创建「vX.Y」版本目录；项目根目录下的 quarkdrop-project.json 记录 schema_version、project_id、project_name、created_at、tool_name、tool_version 与 versions 版本记录，更新采用「上传临时文件 → 删除旧文件 → 重命名 → 回读校验」。同一项目下禁止重复版本（含 v1.0 与 v1.0.0 归一化判断）；同名但无法通过标记文件验证的普通文件夹不会被当作项目，也不会被覆盖。\n\n自动分享与网盘文件：上传并验证成功后自动创建两条真实分享——完整项目库（[QD] 项目名）与当前版本（vX.Y），支持永久 / 1 天 / 7 天 / 30 天有效期与无提取码 / 自动 4 位 / 固定 4 位提取码，每条分享创建后通过夸克分享页接口验证，单条失败可单独重试，两条均成功后自动复制两条链接（不含提取码）。首页右下角集成「网盘文件」面板，支持文件夹导航与面包屑、按名称/大小/修改时间排序、搜索、文件信息、下载、创建分享链接与「隐藏非 QD」开关（只作用于原生页面）；「网盘文件」页面还可切换到内嵌的夸克网盘原网页（WebContentsView），保留完整原版功能。\n\n账号与安全：每个账号使用独立的持久化会话分区（persist:quark、persist:quark-<id>），Cookie 由 Chromium 加密存储，不写入配置、日志或渲染层；支持添加、切换、移除账号，切换后自动重新扫描项目。应用启用 contextIsolation + sandbox + CSP、IPC 调用来源与参数校验、导航域名白名单、日志脱敏，固定提取码使用 Windows DPAPI（Electron safeStorage）加密后存入数据库。本地 SQLite 保存上传历史、任务与文件进度、项目缓存、设置与日志；应用异常退出后重启，未完成任务恢复为「已暂停」，可继续（跳过已完成文件）或重新上传。",
+        "en": "QuarkDrop（夸克网盘智能上传与项目管理器）是一款面向 Windows 11 的夸克网盘上传与项目管理工具。应用基于 Electron 45、React 19、TypeScript、Tailwind CSS 4 与 SQLite 构建，主窗口采用无边框设计，界面为冰蓝液态玻璃风格，延续 Quark Downloader 的技术栈与登录态管理方式。\n\n首页即上传工作台：把单个/多个文件或整个/多个文件夹拖入首页任意位置，应用自动扫描目录结构并识别项目名称（文件夹名 > EXE 文件名 > 配置文件）与版本号（EXE 版本信息 > package.json / .NET 项目文件 > 文件名），给出识别来源、冲突提示与版本建议，手动修改优先。上传队列按顺序执行任务，采用 4MB 分片上传与分片级续传，按实际已发送字节统计真实进度、实时速度与剩余时间，支持暂停/继续/取消/重试；上传完成后回读远程目录树，核对文件数量、相对路径与文件大小。\n\n项目目录与标记文件：应用自动在夸克网盘根目录创建或复用「[QD] 项目名」项目目录，并在其中创建「vX.Y」版本目录；项目根目录下的 quarkdrop-project.json 记录 schema_version、project_id、project_name、created_at、tool_name、tool_version 与 versions 版本记录，更新采用「上传临时文件 → 删除旧文件 → 重命名 → 回读校验」。同一项目下禁止重复版本（含 v1.0 与 v1.0.0 归一化判断）；同名但无法通过标记文件验证的普通文件夹不会被当作项目，也不会被覆盖。\n\n自动分享与网盘文件：上传并验证成功后自动创建两条真实分享——完整项目库（[QD] 项目名）与当前版本（vX.Y），支持永久 / 1 天 / 7 天 / 30 天有效期与无提取码 / 自动 4 位 / 固定 4 位提取码，每条分享创建后通过夸克分享页接口验证，单条失败可单独重试，两条均成功后自动复制两条链接（不含提取码）。首页右下角集成「网盘文件」面板，支持文件夹导航与面包屑、按名称/大小/修改时间排序、搜索、文件信息、下载、创建分享链接与「隐藏非 QD」开关（只作用于原生页面）；「网盘文件」页面还可切换到内嵌的夸克网盘原网页（WebContentsView），保留完整原版功能。\n\n账号与安全：每个账号使用独立的持久化会话分区（persist:quark、persist:quark-<id>），Cookie 由 Chromium 加密存储，不写入配置、日志或渲染层；支持添加、切换、移除账号，切换后自动重新扫描项目。应用启用 contextIsolation + sandbox + CSP、IPC 调用来源与参数校验、导航域名白名单、日志脱敏，固定提取码使用 Windows DPAPI（Electron safeStorage）加密后存入数据库。本地 SQLite 保存上传历史、任务与文件进度、项目缓存、设置与日志；应用异常退出后重启，未完成任务恢复为「已暂停」，可继续（跳过已完成文件）或重新上传。"
+      },
+      "features": {
+        "zh": [
+          "首页拖拽上传：支持单个/多个文件、整个/多个文件夹拖入首页任意位置，显示完整目录结构、文件数量与总大小",
+          "自动识别项目名称与版本号：文件夹名 > EXE 文件名 > 配置文件；EXE 版本信息 > package.json / .NET 项目文件 > 文件名，支持识别来源提示、冲突提示、手动修改与重新识别",
+          "项目目录与版本管理：自动创建「[QD] 项目名」根目录与「vX.Y」版本目录，禁止重复版本（v1.0 与 v1.0.0 归一化），同名普通文件夹不会被覆盖",
+          "项目标记文件：quarkdrop-project.json 记录 project_id 与版本记录，采用临时文件 → 删除旧文件 → 重命名 → 回读校验，损坏时可在项目管理页修复",
+          "真实上传队列：4MB 分片上传与分片级续传、真实进度（按实际已发送字节统计）、实时速度与剩余时间、暂停/继续/取消/重试，异常退出后重启可恢复未完成任务",
+          "上传验证：上传完成后回读远程目录树，核对文件数量、相对路径与文件大小（带重试等待列表刷新）",
+          "自动创建两条分享：上传验证成功后自动创建完整项目库与当前版本两条真实分享，支持永久 / 1 天 / 7 天 / 30 天有效期与无提取码 / 自动 4 位 / 固定 4 位提取码，单条失败可单独重试",
+          "首页网盘文件面板：文件夹导航与面包屑、按名称/大小/修改时间排序、搜索、文件信息、下载、创建分享链接，带「隐藏非 QD」开关（只作用于原生页面）",
+          "内嵌夸克原网页与多账号：WebContentsView 内嵌夸克网盘原网页，每个账号独立持久化会话分区，支持添加、切换、移除账号",
+          "安全与本地数据：contextIsolation + sandbox + CSP、IPC 来源与参数校验、日志脱敏、固定提取码 DPAPI 加密；SQLite 保存上传历史、任务进度、项目缓存、设置与日志"
+        ],
+        "en": [
+          "首页拖拽上传：支持单个/多个文件、整个/多个文件夹拖入首页任意位置，显示完整目录结构、文件数量与总大小",
+          "自动识别项目名称与版本号：文件夹名 > EXE 文件名 > 配置文件；EXE 版本信息 > package.json / .NET 项目文件 > 文件名，支持识别来源提示、冲突提示、手动修改与重新识别",
+          "项目目录与版本管理：自动创建「[QD] 项目名」根目录与「vX.Y」版本目录，禁止重复版本（v1.0 与 v1.0.0 归一化），同名普通文件夹不会被覆盖",
+          "项目标记文件：quarkdrop-project.json 记录 project_id 与版本记录，采用临时文件 → 删除旧文件 → 重命名 → 回读校验，损坏时可在项目管理页修复",
+          "真实上传队列：4MB 分片上传与分片级续传、真实进度（按实际已发送字节统计）、实时速度与剩余时间、暂停/继续/取消/重试，异常退出后重启可恢复未完成任务",
+          "上传验证：上传完成后回读远程目录树，核对文件数量、相对路径与文件大小（带重试等待列表刷新）",
+          "自动创建两条分享：上传验证成功后自动创建完整项目库与当前版本两条真实分享，支持永久 / 1 天 / 7 天 / 30 天有效期与无提取码 / 自动 4 位 / 固定 4 位提取码，单条失败可单独重试",
+          "首页网盘文件面板：文件夹导航与面包屑、按名称/大小/修改时间排序、搜索、文件信息、下载、创建分享链接，带「隐藏非 QD」开关（只作用于原生页面）",
+          "内嵌夸克原网页与多账号：WebContentsView 内嵌夸克网盘原网页，每个账号独立持久化会话分区，支持添加、切换、移除账号",
+          "安全与本地数据：contextIsolation + sandbox + CSP、IPC 来源与参数校验、日志脱敏、固定提取码 DPAPI 加密；SQLite 保存上传历史、任务进度、项目缓存、设置与日志"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "V1.3：首页右下角新增「网盘文件」面板，支持文件夹导航、排序、搜索、文件信息、下载、创建分享与「隐藏非 QD」开关",
+          "V1.3：首页网盘面板与「网盘文件」页面在已登录且尚无数据时自动加载根目录；修正隐藏非 QD 文件夹后的搜索计数",
+          "V1.2：首页与上传合并为上传工作台，侧边栏新增实时上传进度卡片，上传队列实时刷新",
+          "V1.2：分享链接复制只复制链接（不含提取码文字）；全新冰蓝渐变应用图标",
+          "V1.0：首个版本，完成拖拽上传、项目识别、版本管理、标记文件、上传验证、自动分享与项目管理"
+        ],
+        "en": [
+          "V1.3：首页右下角新增「网盘文件」面板，支持文件夹导航、排序、搜索、文件信息、下载、创建分享与「隐藏非 QD」开关",
+          "V1.3：首页网盘面板与「网盘文件」页面在已登录且尚无数据时自动加载根目录；修正隐藏非 QD 文件夹后的搜索计数",
+          "V1.2：首页与上传合并为上传工作台，侧边栏新增实时上传进度卡片，上传队列实时刷新",
+          "V1.2：分享链接复制只复制链接（不含提取码文字）；全新冰蓝渐变应用图标",
+          "V1.0：首个版本，完成拖拽上传、项目识别、版本管理、标记文件、上传验证、自动分享与项目管理"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "已完成",
+        "en": "已完成"
+      },
+      "tags": [
+        "Electron",
+        "React",
+        "TypeScript",
+        "SQLite",
+        "夸克网盘",
+        "Windows",
+        "液态玻璃"
+      ],
+      "featured": true,
+      "href": "",
+      "repository": "",
+      "downloadUrl": "assets/downloads/quarkdrop/quarkdrop-project.zip",
+      "quarkUrl": "https://pan.quark.cn/s/453ece22aa0d",
+      "linkLabel": "下载项目 ↗",
+      "architectureHtml": "assets/embeds/quarkdrop-architecture.html",
+      "cover": "assets/images/projects/quarkdrop.png"
     }
   ],
   "plugins": [
