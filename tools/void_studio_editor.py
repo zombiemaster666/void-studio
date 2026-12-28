@@ -32,6 +32,8 @@ ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 ALLOWED_HTML_EXTENSIONS = {".html", ".htm"}
 MAX_HTML_SIZE = 2 * 1024 * 1024
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".ogg", ".wav", ".flac", ".aac"}
+GITHUB_MAX_FILE_SIZE = 100 * 1024 * 1024
+PUSH_TIMEOUT = 30 * 60
 
 
 def gcm_proxy_for(git_proxy: str) -> str:
@@ -40,7 +42,7 @@ def gcm_proxy_for(git_proxy: str) -> str:
     return git_proxy
 
 
-def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
+def _prepare_git(args: tuple[str, ...]) -> tuple[list[str], dict[str, str], str] | None:
     executable = shutil.which("git")
     if not executable:
         try:
@@ -68,46 +70,65 @@ def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
         except OSError:
             pass
     if not executable:
-        result = subprocess.CompletedProcess(["git", *args], 127, "", "Windows 找不到 Git。请安装 Git for Windows，或将 git.exe 加入系统 PATH。")
-        output = result.stderr
-        code = result.returncode
-        try:
-            GIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-            with GIT_LOG_FILE.open("a", encoding="utf-8") as log:
-                log.write(f"[{datetime.now(timezone.utc).isoformat()}] git {' '.join(args)} | exit {code}\n{output}\n\n")
-        except OSError:
-            pass
-        return result
+        return None
     command = [executable, *args]
+    env = os.environ.copy()
+    # Git's http.proxy setting is used by Git itself, but credential helpers
+    # such as GitHub CLI refresh OAuth tokens in a separate process and may
+    # not read Git's config. Pass the repository proxy through standard
+    # proxy environment variables so token refresh follows the same route.
     try:
-        env = os.environ.copy()
-        # Git's http.proxy setting is used by Git itself, but credential helpers
-        # such as GitHub CLI refresh OAuth tokens in a separate process and may
-        # not read Git's config. Pass the repository proxy through standard
-        # proxy environment variables so token refresh follows the same route.
-        try:
-            proxy_result = subprocess.run(
-                [executable, "config", "--get", "http.proxy"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=10,
-            )
-            git_proxy = proxy_result.stdout.strip() if proxy_result.returncode == 0 else ""
-        except (OSError, subprocess.TimeoutExpired):
-            git_proxy = ""
-        if git_proxy:
-            gcm_proxy = gcm_proxy_for(git_proxy)
-            if gcm_proxy != git_proxy:
-                # Git Credential Manager (.NET) rejects the socks5h scheme with
-                # "ServicePointManager does not support proxies with the socks5h scheme".
-                # Git itself keeps using http.proxy (libcurl supports SOCKS), while GCM
-                # gets an HTTP proxy on the same host/port through its own settings.
-                command = [executable, "-c", f"credential.httpsProxy={gcm_proxy}", "-c", f"credential.httpProxy={gcm_proxy}", *args]
-            for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
-                env[name] = gcm_proxy
+        proxy_result = subprocess.run(
+            [executable, "config", "--get", "http.proxy"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        git_proxy = proxy_result.stdout.strip() if proxy_result.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        git_proxy = ""
+    if git_proxy:
+        gcm_proxy = gcm_proxy_for(git_proxy)
+        if gcm_proxy != git_proxy:
+            # Git Credential Manager (.NET) rejects the socks5h scheme with
+            # "ServicePointManager does not support proxies with the socks5h scheme".
+            # Git itself keeps using http.proxy (libcurl supports SOCKS), while GCM
+            # gets an HTTP proxy on the same host/port through its own settings.
+            command = [executable, "-c", f"credential.httpsProxy={gcm_proxy}", "-c", f"credential.httpProxy={gcm_proxy}", *args]
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            env[name] = gcm_proxy
+    return command, env, executable
+
+
+def _log_git(executable: str, args: tuple[str, ...], code: int, output: str) -> None:
+    safe_output = re.sub(r"(https?://)[^/@\s]+@", r"\1[credentials]@", output)
+    try:
+        GIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with GIT_LOG_FILE.open("a", encoding="utf-8") as log:
+            log.write(f"[{datetime.now(timezone.utc).isoformat()}] {executable} {' '.join(args)} | exit {code}\n")
+            if safe_output.strip():
+                log.write(safe_output.rstrip() + "\n")
+            log.write("\n")
+    except OSError:
+        pass
+
+
+def _missing_git_result(args: tuple[str, ...]) -> subprocess.CompletedProcess[str]:
+    message = "Windows 找不到 Git。请安装 Git for Windows，或将 git.exe 加入系统 PATH。"
+    result = subprocess.CompletedProcess(["git", *args], 127, "", message)
+    _log_git("git", args, 127, message)
+    return result
+
+
+def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
+    prepared = _prepare_git(args)
+    if prepared is None:
+        return _missing_git_result(args)
+    command, env, executable = prepared
+    try:
         result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         output = (result.stdout or "") + (result.stderr or "")
         code = result.returncode
@@ -121,17 +142,210 @@ def run_git(*args: str, timeout: int = 180) -> subprocess.CompletedProcess[str]:
         output = str(error)
         code = 127
         result = subprocess.CompletedProcess(command, code, "", output)
-    safe_output = re.sub(r"(https?://)[^/@\s]+@", r"\1[credentials]@", output)
+    _log_git(executable, args, code, output)
+    return result
+
+
+def run_git_stream(args: tuple[str, ...], on_progress=None, timeout: int = 180, cancel_event: threading.Event | None = None) -> subprocess.CompletedProcess[str]:
+    prepared = _prepare_git(args)
+    if prepared is None:
+        return _missing_git_result(args)
+    command, env, executable = prepared
     try:
-        GIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with GIT_LOG_FILE.open("a", encoding="utf-8") as log:
-            log.write(f"[{datetime.now(timezone.utc).isoformat()}] {executable} {' '.join(args)} | exit {code}\n")
-            if safe_output.strip():
-                log.write(safe_output.rstrip() + "\n")
-            log.write("\n")
+        process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except OSError as error:
+        result = subprocess.CompletedProcess(command, 127, "", str(error))
+        _log_git(executable, args, 127, str(error))
+        return result
+    output_parts: list[str] = []
+
+    def emit(segment: str) -> None:
+        text = segment.strip()
+        if not text:
+            return
+        output_parts.append(text)
+        if on_progress is not None:
+            try:
+                on_progress(text)
+            except Exception:
+                pass
+
+    def reader() -> None:
+        buffer = ""
+        try:
+            while True:
+                data = os.read(process.stdout.fileno(), 4096)
+                if not data:
+                    break
+                buffer += data.decode("utf-8", "replace")
+                parts = re.split(r"[\r\n]", buffer)
+                buffer = parts.pop()
+                for part in parts:
+                    emit(part)
+            if buffer.strip():
+                emit(buffer)
+        except (OSError, ValueError):
+            pass
+
+    thread = threading.Thread(target=reader, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + timeout
+    cancelled = False
+    timed_out = False
+    while True:
+        try:
+            code = process.wait(timeout=0.2)
+            break
+        except subprocess.TimeoutExpired:
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                process.kill()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+                code = 130
+                break
+            if time.monotonic() >= deadline:
+                timed_out = True
+                process.kill()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+                code = 124
+                break
+    thread.join(timeout=5)
+    try:
+        process.stdout.close()
     except OSError:
         pass
+    output = "\n".join(output_parts)
+    if timed_out:
+        output = f"Git command timed out after {timeout} seconds.\n{output}"
+    if cancelled:
+        output = "已取消上传。\n" + output
+    result = subprocess.CompletedProcess(command, code, "", output)
+    _log_git(executable, args, code, output)
     return result
+
+
+def parse_push_progress(line: str, state: dict) -> dict | None:
+    text = line.strip()
+    if not text:
+        return None
+    body = text[7:].strip() if text.startswith("remote:") else text
+    if not body:
+        return None
+    match = re.search(r"(Counting objects|Compressing objects|Writing objects|Resolving deltas):\s*(\d+)%\s*\((\d+)/(\d+)\)(.*)", body)
+    if match:
+        label, percent_text, done, total, rest = match.groups()
+        phase = {
+            "Counting objects": "counting",
+            "Compressing objects": "compressing",
+            "Writing objects": "writing",
+            "Resolving deltas": "resolving",
+        }[label]
+        percent = int(percent_text)
+        detail = f"{done}/{total}"
+        size_match = re.search(r",\s*([\d.]+\s*[KMGT]?i?B)\s*\|\s*([\d.]+\s*[KMGT]?i?B/s)", rest)
+        if size_match:
+            detail += f" · {size_match.group(1)} · {size_match.group(2)}"
+        elif "done." in rest:
+            detail += " · 完成"
+    elif body.startswith("Enumerating objects:"):
+        phase, percent, detail = "counting", 0, ""
+    elif body.startswith("Total "):
+        phase, percent, detail = "finalizing", 92, ""
+    elif body.startswith("To ") or body.startswith("Everything up-to-date"):
+        phase, percent, detail = "finalizing", 100, ""
+    elif re.search(r"error:|fatal:|rejected|exceeds GitHub|Large files detected", body, re.I):
+        state["error"] = body
+        return {"phase": "error", "percent": state.get("percent", 0.0), "text": f"GitHub 返回错误：{body}"}
+    else:
+        return None
+    if phase == "counting":
+        overall = percent * 0.05
+    elif phase == "compressing":
+        overall = 5 + percent * 0.10
+    elif phase == "writing":
+        overall = 15 + percent * 0.75
+    elif phase == "resolving":
+        overall = 95 + percent * 0.04
+    elif phase == "finalizing":
+        overall = float(percent)
+    else:
+        overall = 100.0
+    state["phase"] = phase
+    state["percent"] = overall
+    labels = {"counting": "统计对象", "compressing": "压缩对象", "writing": "上传对象", "resolving": "解析增量", "finalizing": "收尾"}
+    if phase == "finalizing":
+        text_out = "正在上传：收尾（等待 GitHub 确认）" if percent < 100 else "正在上传：收尾 100%"
+    else:
+        text_out = f"正在上传：{labels.get(phase, '上传')} {percent}%"
+        if detail:
+            text_out += f"（{detail}）"
+    return {"phase": phase, "percent": overall, "text": text_out}
+
+
+def _git_batch_sizes(shas: list[str]) -> dict[str, int]:
+    prepared = _prepare_git(("cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"))
+    if prepared is None:
+        return {}
+    command, env, _executable = prepared
+    try:
+        result = subprocess.run(command, cwd=ROOT, env=env, input="\n".join(shas) + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    sizes: dict[str, int] = {}
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[1] == "blob":
+            try:
+                sizes[parts[0]] = int(parts[2])
+            except ValueError:
+                pass
+    return sizes
+
+
+def oversized_staged_files() -> list[tuple[str, int]]:
+    staged = run_git("diff", "--cached", "--name-only", "-z")
+    if staged.returncode:
+        return []
+    oversized: list[tuple[str, int]] = []
+    for name in staged.stdout.split("\0"):
+        if not name:
+            continue
+        path = ROOT / Path(*PurePosixPath(name).parts)
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size > GITHUB_MAX_FILE_SIZE:
+            oversized.append((name, size))
+    return oversized
+
+
+def oversized_committed_files(base: str = "origin/main") -> list[tuple[str, int]]:
+    listing = run_git("-c", "core.quotePath=false", "rev-list", "--objects", f"{base}..HEAD")
+    if listing.returncode:
+        return []
+    entries: list[tuple[str, str]] = []
+    for line in listing.stdout.splitlines():
+        sha, _, path = line.partition(" ")
+        if path:
+            entries.append((sha, path))
+    if not entries:
+        return []
+    sizes = _git_batch_sizes(list(dict.fromkeys(sha for sha, _ in entries)))
+    oversized: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    for sha, path in entries:
+        size = sizes.get(sha)
+        if size is not None and size > GITHUB_MAX_FILE_SIZE and path not in seen:
+            seen.add(path)
+            oversized.append((path, size))
+    return oversized
 
 
 SYNC_STASH_MESSAGE = "void-studio-editor auto-sync"
@@ -209,6 +423,10 @@ def push_local_to_empty_remote() -> dict:
     add = run_git("add", "-A")
     if add.returncode:
         return {"state": "error", "message": (add.stderr or add.stdout or "无法检查本地文件").strip()}
+    oversized = oversized_staged_files()
+    if oversized:
+        lines = "\n".join(f"• {path}（{size / (1024 * 1024):.2f} MB）" for path, size in oversized[:10])
+        return {"state": "error", "message": f"以下文件超过 GitHub 的 100 MB 单文件上限，无法推送：\n{lines}\n\n请移除或压缩这些文件后再试。"}
     diff = run_git("diff", "--cached", "--quiet")
     if diff.returncode not in (0, 1):
         return {"state": "error", "message": (diff.stderr or diff.stdout or "无法检查本地文件").strip()}
@@ -1724,7 +1942,9 @@ class EditorApp:
         self.server: ThreadingHTTPServer | None = None
         self.pages: list[object] = []
         self.syncing = False
+        self.pushing = False
         self.speed_checking = False
+        self.push_cancel = threading.Event()
         self.sync_queue: queue.Queue = queue.Queue()
         self.sync_buttons: list[ttk.Button] = []
         self.poll_after_id: str | None = None
@@ -1761,6 +1981,16 @@ class EditorApp:
         ttk.Label(conn_bar, textvariable=self.speed_var).pack(side="left", padx=(18, 0))
         self.repo_var = StringVar(value="仓库：未连接")
         ttk.Label(conn_bar, textvariable=self.repo_var).pack(side="left", padx=(18, 0))
+
+        self.progress_frame = ttk.Frame(outer)
+        self.progress_var = tk.DoubleVar(value=0.0)
+        self.progress_text = StringVar(value="")
+        self.progress_bar = ttk.Progressbar(self.progress_frame, variable=self.progress_var, maximum=100, mode="determinate", length=280)
+        self.progress_bar.pack(side="left")
+        self.progress_label = ttk.Label(self.progress_frame, textvariable=self.progress_text, anchor="w")
+        self.progress_label.pack(side="left", padx=(10, 0), fill="x", expand=True)
+        self.progress_cancel_button = ttk.Button(self.progress_frame, text="取消上传", command=self.cancel_push)
+        self.progress_cancel_button.pack(side="right")
 
         self.notebook = ttk.Notebook(outer)
         self.notebook.pack(fill="both", expand=True)
@@ -1878,8 +2108,8 @@ class EditorApp:
             self.speed_var.set(f"连接速度：连接失败（{first_line}）")
 
     def connect_repo_dialog(self):
-        if self.syncing:
-            messagebox.showinfo("正在同步", "正在检查 GitHub 上的最新数据，请稍候。", parent=self.root)
+        if self.syncing or self.pushing:
+            messagebox.showinfo("正在同步", "正在同步或推送，请稍候。", parent=self.root)
             return
         current = origin_url() if is_project_repository() else ""
         url = simpledialog.askstring("连接 GitHub 仓库", "请输入要连接或切换到的 GitHub 仓库地址：", initialvalue=current or DEFAULT_REMOTE_URL, parent=self.root)
@@ -1906,12 +2136,17 @@ class EditorApp:
 
     def _force_push_worker(self):
         try:
-            push = run_git("push", "--force", "origin", "HEAD:main")
-            if push.returncode:
-                outcome = {"state": "error", "message": (push.stderr or push.stdout or "强制推送失败").strip()}
+            oversized = oversized_committed_files()
+            if oversized:
+                lines = "\n".join(f"• {path}（{size / (1024 * 1024):.2f} MB）" for path, size in oversized[:10])
+                outcome = {"state": "error", "message": f"以下文件超过 GitHub 的 100 MB 单文件上限，无法推送：\n{lines}\n\n请移除或压缩这些文件后再试。"}
             else:
-                sha = run_git("rev-parse", "--short", "HEAD").stdout.strip()
-                outcome = {"state": "force_pushed", "sha": sha}
+                push = run_git("push", "--force", "origin", "HEAD:main")
+                if push.returncode:
+                    outcome = {"state": "error", "message": (push.stderr or push.stdout or "强制推送失败").strip()}
+                else:
+                    sha = run_git("rev-parse", "--short", "HEAD").stdout.strip()
+                    outcome = {"state": "force_pushed", "sha": sha}
         except Exception as error:
             outcome = {"state": "error", "message": str(error)}
         self.sync_queue.put(("done", (outcome, True)))
@@ -1945,13 +2180,43 @@ class EditorApp:
         for button in self.sync_buttons:
             button.configure(state=state)
 
+    def _show_progress(self, text: str = "", value: float | None = None, indeterminate: bool = False, cancellable: bool = False):
+        if not self.progress_frame.winfo_ismapped():
+            self.progress_frame.pack(fill="x", pady=(0, 8), before=self.notebook)
+        self.progress_text.set(text)
+        if indeterminate:
+            self.progress_bar.configure(mode="indeterminate")
+            self.progress_bar.start(12)
+        else:
+            self.progress_bar.stop()
+            self.progress_bar.configure(mode="determinate")
+            if value is not None:
+                self.progress_var.set(max(0.0, min(100.0, float(value))))
+        self.progress_cancel_button.configure(state="normal" if cancellable and self.pushing else "disabled")
+
+    def _hide_progress(self):
+        try:
+            self.progress_bar.stop()
+        except tk.TclError:
+            pass
+        self.progress_frame.pack_forget()
+        self.progress_text.set("")
+        self.progress_var.set(0.0)
+
+    def cancel_push(self):
+        if self.pushing:
+            self.push_cancel.set()
+            self.progress_text.set("正在取消上传…")
+            self.progress_cancel_button.configure(state="disabled")
+            self.status.set("正在取消上传，本地提交会保留…")
+
     def sync_now(self):
         self.start_sync_check(interactive=True)
 
     def start_sync_check(self, interactive: bool = False):
-        if self.syncing:
+        if self.syncing or self.pushing:
             if interactive:
-                messagebox.showinfo("正在同步", "正在检查 GitHub 上的最新数据，请稍候。", parent=self.root)
+                messagebox.showinfo("正在同步", "正在同步或推送，请稍候。", parent=self.root)
             return
         self.syncing = True
         self._set_sync_busy(True)
@@ -2079,6 +2344,10 @@ class EditorApp:
                 elif kind == "speed":
                     ok, payload_value = payload
                     self._finish_speed(ok, payload_value)
+                elif kind == "push_progress":
+                    self._update_push_progress(payload)
+                elif kind == "push_done":
+                    self._finish_push(payload)
         finally:
             try:
                 self.poll_after_id = self.root.after(100, self._poll_sync_queue)
@@ -2446,8 +2715,8 @@ class EditorApp:
             messagebox.showerror("无法打开日志", f"{error}\n\n日志位置：{GIT_LOG_FILE}", parent=self.root)
 
     def push(self):
-        if self.syncing:
-            messagebox.showinfo("正在同步", "正在检查 GitHub 上的最新数据，请稍候再推送。", parent=self.root)
+        if self.syncing or self.pushing:
+            messagebox.showinfo("正在同步", "正在同步或推送，请稍候再试。", parent=self.root)
             return
         if not self.save():
             return
@@ -2463,6 +2732,14 @@ class EditorApp:
         changed = staged_result.stdout.strip()
         if changed:
             files = changed.splitlines()
+            oversized = oversized_staged_files()
+            if oversized:
+                oversized_paths = [path for path, _size in oversized]
+                reset = run_git("reset", "--", *oversized_paths)
+                if reset.returncode:
+                    run_git("rm", "--cached", "--ignore-unmatch", "--", *oversized_paths)
+                self._show_oversized_error(oversized)
+                return
             preview = "\n".join(files[:18]) + (f"\n…还有 {len(files) - 18} 个文件" if len(files) > 18 else "")
             if not messagebox.askyesno("确认发布到 GitHub", f"将提交并推送 {len(files)} 个文件到当前 GitHub 仓库：\n\n{preview}\n\n确认发布吗？", parent=self.root):
                 return
@@ -2474,45 +2751,208 @@ class EditorApp:
             if commit.returncode:
                 messagebox.showerror("Git 提交失败", (commit.stderr or commit.stdout) + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
                 return
+        self._start_push_worker()
 
-        fetch = run_git("fetch", "origin")
-        if fetch.returncode:
-            messagebox.showerror("GitHub 同步检查失败", (fetch.stderr or fetch.stdout) + f"\n\n本地提交仍保留，可以稍后重试。详细日志：{GIT_LOG_FILE}", parent=self.root)
+    def _show_oversized_error(self, files: list[tuple[str, int]]):
+        lines = "\n".join(f"• {path}（{size / (1024 * 1024):.2f} MB）" for path, size in files[:10])
+        if len(files) > 10:
+            lines += f"\n…还有 {len(files) - 10} 个文件"
+        self.status.set("未提交：存在超过 GitHub 100 MB 限制的文件。")
+        messagebox.showerror(
+            "文件超过 GitHub 100 MB 限制",
+            f"以下文件超过 GitHub 的 100 MB 单文件上限，无法提交和推送：\n\n{lines}\n\n"
+            "请把文件移出项目文件夹、压缩到 100 MB 以内，或上传到 GitHub Releases 等外部地址后把项目下载链接改成 HTTPS 地址。",
+            parent=self.root,
+        )
+
+    def _start_push_worker(self):
+        self.pushing = True
+        self.push_cancel = threading.Event()
+        self._set_sync_busy(True)
+        self._show_progress("正在检查 GitHub 远程状态…", indeterminate=True)
+        self.status.set("正在检查 GitHub 远程状态…")
+        threading.Thread(target=self._push_worker, daemon=True).start()
+
+    def _on_push_progress(self, line: str, state: dict):
+        snapshot = parse_push_progress(line, state)
+        if snapshot is not None:
+            self.sync_queue.put(("push_progress", snapshot))
+
+    def _update_push_progress(self, snapshot: dict):
+        if not self.pushing:
             return
-        ahead_check = run_git("rev-list", "--left-right", "--count", "origin/main...HEAD")
-        if ahead_check.returncode:
-            messagebox.showerror("Git 分支检查失败", (ahead_check.stderr or ahead_check.stdout) + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+        phase = snapshot.get("phase")
+        percent = snapshot.get("percent")
+        text = str(snapshot.get("text", ""))
+        if phase == "error":
+            short = text if len(text) <= 80 else text[:77] + "…"
+            self.status.set(short)
+            self._show_progress(short, value=percent if percent is not None else self.progress_var.get(), cancellable=True)
             return
+        self.status.set(text)
+        self._show_progress(text, value=float(percent or 0.0), cancellable=True)
+
+    def _push_worker(self):
+        outcome: dict
         try:
-            behind, ahead = (int(part) for part in ahead_check.stdout.split())
-        except (ValueError, TypeError):
-            messagebox.showerror("Git 分支检查失败", f"无法识别本地与 GitHub 的提交状态。\n{ahead_check.stdout}\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
-            return
-        if behind:
-            if ahead:
-                messagebox.showerror("GitHub 有新提交", f"GitHub 上有 {behind} 个本地尚未包含的提交，本地也有 {ahead} 个尚未推送的提交，两边已经分叉。为避免覆盖远程内容，请先手动同步仓库（例如 git pull --rebase origin main）后再推送。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+            fetch = run_git("fetch", "origin")
+            if fetch.returncode:
+                outcome = {"state": "error", "message": (fetch.stderr or fetch.stdout or "无法连接 GitHub").strip() + "\n\n本地提交仍保留，可以稍后重试。"}
+                self.sync_queue.put(("push_done", outcome))
                 return
-            if working_tree_dirty():
-                messagebox.showerror("GitHub 有新提交", f"GitHub 上有 {behind} 个本地尚未包含的提交，且本地还有未提交的修改。请先点击“同步 GitHub”拉取最新数据后再推送。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+            ahead_check = run_git("rev-list", "--left-right", "--count", "origin/main...HEAD")
+            if ahead_check.returncode:
+                outcome = {"state": "error", "message": (ahead_check.stderr or ahead_check.stdout or "无法检查本地与 GitHub 的提交状态").strip()}
+                self.sync_queue.put(("push_done", outcome))
                 return
-            merge = fast_forward_remote()
-            if merge.returncode:
-                messagebox.showerror("同步 GitHub 失败", (merge.stderr or merge.stdout or "无法快进到 GitHub 最新提交") + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+            try:
+                behind, ahead = (int(part) for part in ahead_check.stdout.split())
+            except (ValueError, TypeError):
+                outcome = {"state": "error", "message": f"无法识别本地与 GitHub 的提交状态。\n{ahead_check.stdout}"}
+                self.sync_queue.put(("push_done", outcome))
                 return
-            self.reload_data()
-            self.status.set(f"已拉取 GitHub 上 {behind} 个新提交，没有需要推送的本地更改。")
-            messagebox.showinfo("已同步最新数据", f"GitHub 上有 {behind} 个新提交，已自动拉取并更新编辑器数据；本地没有需要推送的更改。", parent=self.root)
-            return
-        if not ahead:
+            if behind:
+                if ahead:
+                    outcome = {"state": "diverged", "behind": behind, "ahead": ahead}
+                elif working_tree_dirty():
+                    outcome = {"state": "behind_dirty", "behind": behind}
+                else:
+                    merge = fast_forward_remote()
+                    if merge.returncode:
+                        outcome = {"state": "error", "message": (merge.stderr or merge.stdout or "无法快进到 GitHub 最新提交").strip()}
+                    else:
+                        outcome = {"state": "pulled", "behind": behind}
+                self.sync_queue.put(("push_done", outcome))
+                return
+            if not ahead:
+                self.sync_queue.put(("push_done", {"state": "up_to_date"}))
+                return
+            oversized = oversized_committed_files()
+            if oversized:
+                self.sync_queue.put(("push_done", {"state": "oversized", "files": oversized}))
+                return
+            if self.push_cancel.is_set():
+                self.sync_queue.put(("push_done", {"state": "cancelled"}))
+                return
+            self.sync_queue.put(("push_progress", {"phase": "start", "percent": 0.0, "text": "正在上传到 GitHub…"}))
+            state: dict = {}
+            push = run_git_stream(
+                ("push", "--progress", "origin", "HEAD:main"),
+                on_progress=lambda line: self._on_push_progress(line, state),
+                timeout=PUSH_TIMEOUT,
+                cancel_event=self.push_cancel,
+            )
+            if push.returncode == 0:
+                sha = run_git("rev-parse", "--short", "HEAD").stdout.strip()
+                outcome = {"state": "pushed", "sha": sha}
+            elif push.returncode == 130:
+                outcome = {"state": "cancelled"}
+            else:
+                outcome = {"state": "error", "message": (push.stderr or push.stdout or "推送失败").strip()}
+        except Exception as error:
+            outcome = {"state": "error", "message": str(error)}
+        self.sync_queue.put(("push_done", outcome))
+
+    def _finish_push(self, outcome: dict):
+        self.pushing = False
+        self._set_sync_busy(False)
+        self._hide_progress()
+        state = outcome.get("state")
+        if state == "pushed":
+            sha = outcome.get("sha", "")
+            self.status.set(f"GitHub 推送成功（main @ {sha}）。Pages 会自动开始部署。")
+            messagebox.showinfo("发布完成", f"网站内容已推送到 GitHub（main @ {sha}）。GitHub Pages 将自动部署这次更新。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+        elif state == "cancelled":
+            self.status.set("已取消上传，本地提交已保留。")
+        elif state == "up_to_date":
             self.status.set("GitHub 已是最新；没有待推送的提交。")
             messagebox.showinfo("无需推送", "当前没有待发布的更改，GitHub 已经是最新版本。", parent=self.root)
+        elif state == "pulled":
+            behind = outcome.get("behind", 0)
+            try:
+                self.reload_data()
+            except Exception as error:
+                self.status.set(f"已拉取 GitHub 最新数据，但重新载入编辑器数据失败：{error}")
+                messagebox.showerror("重新载入失败", f"已拉取 GitHub 最新数据，但读取本地内容失败：\n{error}", parent=self.root)
+                return
+            self.status.set(f"已拉取 GitHub 上 {behind} 个新提交，没有需要推送的本地更改。")
+            messagebox.showinfo("已同步最新数据", f"GitHub 上有 {behind} 个新提交，已自动拉取并更新编辑器数据；本地没有需要推送的更改。", parent=self.root)
+        elif state == "behind_dirty":
+            behind = outcome.get("behind", 0)
+            self.status.set(f"GitHub 上有 {behind} 个新提交，本地还有未提交的修改。")
+            messagebox.showerror("GitHub 有新提交", f"GitHub 上有 {behind} 个本地尚未包含的提交，且本地还有未提交的修改。请先点击“同步 GitHub”拉取最新数据后再推送。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+        elif state == "diverged":
+            behind, ahead = outcome.get("behind", 0), outcome.get("ahead", 0)
+            self.status.set(f"本地与 GitHub 已分叉（本地领先 {ahead}，远程领先 {behind}）。")
+            messagebox.showerror("GitHub 有新提交", f"GitHub 上有 {behind} 个本地尚未包含的提交，本地也有 {ahead} 个尚未推送的提交，两边已经分叉。为避免覆盖远程内容，请先手动同步仓库（例如 git pull --rebase origin main）后再推送。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+        elif state == "oversized":
+            self._handle_oversized_committed(outcome.get("files", []))
+        else:
+            message = str(outcome.get("message", "未知错误"))
+            first_line = message.splitlines()[0] if message else "未知错误"
+            self.status.set(f"推送失败：{first_line}")
+            messagebox.showerror("推送失败", message + f"\n\n本地提交已保留，再次点“一键推送 GitHub”可重试。详细日志：{GIT_LOG_FILE}", parent=self.root)
+        self.update_repo_label()
+        if not self.syncing and not self.pushing:
+            self.start_speed_check()
+
+    def _handle_oversized_committed(self, files: list[tuple[str, int]]):
+        lines = "\n".join(f"• {path}（{size / (1024 * 1024):.2f} MB）" for path, size in files[:10])
+        if len(files) > 10:
+            lines += f"\n…还有 {len(files) - 10} 个文件"
+        self.status.set("推送已阻止：存在超过 GitHub 100 MB 限制的文件。")
+        if not messagebox.askyesno(
+            "文件超过 GitHub 100 MB 限制",
+            f"以下已提交的文件超过 GitHub 的 100 MB 单文件上限，无法推送：\n\n{lines}\n\n"
+            "GitHub 会拒绝包含这些文件的推送。你可以：\n"
+            "1. 从本地尚未推送的提交中移除这些文件（磁盘上的原文件保留），然后继续推送其余内容；\n"
+            "2. 把安装包压缩到 100 MB 以内，或上传到 GitHub Releases 等外部地址，再把项目下载链接改成 HTTPS 地址。\n\n"
+            "是否从本地尚未推送的提交中移除这些文件并继续推送？\n"
+            "（指向这些文件的项目下载链接会被清空；本地未推送的提交会合并为一个新提交。）",
+            parent=self.root,
+        ):
             return
-        push = run_git("push", "origin", "HEAD:main")
-        if push.returncode:
-            messagebox.showerror("推送失败", (push.stderr or push.stdout) + f"\n\n本地提交已保留，再次点“一键推送 GitHub”可重试。详细日志：{GIT_LOG_FILE}", parent=self.root)
+        self._remove_oversized_and_retry(files)
+
+    def _clear_download_links_for(self, removed_paths: set[str]) -> list[str]:
+        cleared: list[str] = []
+        for project in self.data.get("projects", []):
+            if str(project.get("downloadUrl", "")) in removed_paths:
+                project["downloadUrl"] = ""
+                cleared.append(str(project.get("id", "")))
+        if cleared:
+            write_data(self.data)
+            for page in self.pages:
+                if isinstance(page, CollectionPage) and page.key == "projects":
+                    page.listbox_refresh()
+        return cleared
+
+    def _remove_oversized_and_retry(self, files: list[tuple[str, int]]):
+        paths = [path for path, _size in files]
+        reset = run_git("reset", "--soft", "origin/main")
+        if reset.returncode:
+            messagebox.showerror("移除超大文件失败", (reset.stderr or reset.stdout or "无法重置本地提交").strip() + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
             return
-        self.status.set("GitHub 推送成功。Pages 会自动开始部署。")
-        messagebox.showinfo("发布完成", f"网站内容已推送到 GitHub。GitHub Pages 将自动部署这次更新。\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+        rm = run_git("rm", "--cached", "--ignore-unmatch", "--", *paths)
+        if rm.returncode:
+            messagebox.showerror("移除超大文件失败", (rm.stderr or rm.stdout or "无法从提交中移除文件").strip() + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+            return
+        cleared = self._clear_download_links_for(set(paths))
+        if cleared:
+            run_git("add", "--", "data/site-content.json")
+        staged = run_git("diff", "--cached", "--quiet")
+        if staged.returncode != 0:
+            identity = ensure_git_identity()
+            if identity["state"] != "ok":
+                messagebox.showerror("Git 提交身份设置失败", identity["message"] + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+                return
+            commit = run_git("commit", "-m", "Update VOID STUDIO content")
+            if commit.returncode:
+                messagebox.showerror("Git 提交失败", (commit.stderr or commit.stdout) + f"\n\n详细日志：{GIT_LOG_FILE}", parent=self.root)
+                return
+        note = f"已清空 {len(cleared)} 个项目的下载链接（{', '.join(cleared)}）。" if cleared else ""
+        self.status.set(f"已从本地提交中移除 {len(paths)} 个超大文件，正在继续推送…{note}")
+        self._start_push_worker()
 
 
 def main():
