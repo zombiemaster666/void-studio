@@ -7,6 +7,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timezone
@@ -19,11 +20,47 @@ from tkinter import BooleanVar, StringVar, filedialog, messagebox, simpledialog,
 import tkinter as tk
 
 
-ROOT = Path(__file__).resolve().parents[1]
+def _resolve_root() -> Path:
+    if not getattr(sys, "frozen", False):
+        return Path(__file__).resolve().parents[1]
+    exe_dir = Path(sys.executable).resolve().parent
+    config_file = Path(os.environ.get("APPDATA") or Path.home()) / "VOID Studio" / "config.json"
+    candidates = [exe_dir, Path.cwd()]
+    try:
+        saved = json.loads(config_file.read_text(encoding="utf-8")).get("project_root", "")
+        if saved:
+            candidates.append(Path(saved))
+    except (OSError, ValueError, AttributeError):
+        pass
+    for candidate in candidates:
+        try:
+            if (candidate / "data" / "site-content.json").is_file():
+                return candidate.resolve()
+        except OSError:
+            continue
+    picker = tk.Tk()
+    picker.withdraw()
+    messagebox.showinfo("VOID STUDIO", "请选择 VOID STUDIO 项目文件夹（包含 data\\site-content.json 的文件夹）。", parent=picker)
+    selected = filedialog.askdirectory(title="选择 VOID STUDIO 项目文件夹", parent=picker)
+    picker.destroy()
+    if selected:
+        chosen = Path(selected).resolve()
+        if (chosen / "data" / "site-content.json").is_file():
+            try:
+                config_file.parent.mkdir(parents=True, exist_ok=True)
+                config_file.write_text(json.dumps({"project_root": str(chosen)}, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
+            return chosen
+        messagebox.showerror("VOID STUDIO", "所选文件夹里没有 data\\site-content.json，无法作为 VOID STUDIO 项目文件夹。")
+    raise SystemExit(1)
+
+
+ROOT = _resolve_root()
 DATA_FILE = ROOT / "data" / "site-content.json"
 PROMPT_FILE = ROOT / "tools" / "AI_TEMPLATE_PROMPT.md"
 GIT_LOG_FILE = ROOT / "work" / "void-studio-editor.log"
-GIT_PATH_FILE = ROOT / ".git" / "void-studio-git-executable"
+GIT_PATH_FILE = (ROOT / ".git" if (ROOT / ".git").is_dir() else ROOT / "work") / "void-studio-git-executable"
 DEFAULT_REMOTE_URL = "https://github.com/zombiemaster666/void-studio.git"
 MAX_ZIP_SIZE = 50 * 1024 * 1024
 MAX_UNPACKED_SIZE = 100 * 1024 * 1024
@@ -2727,7 +2764,7 @@ class EditorApp:
             return
         if not self.save():
             return
-        add_paths = ["README.md", "使用与推送排障说明.md", "index.html", "css", "js", "data", "assets", "versions", ".github", "tools", "Start VOID Studio Editor.bat"]
+        add_paths = [path for path in ["README.md", "使用与推送排障说明.md", "index.html", "css", "js", "data", "assets", "versions", ".github", "tools", "Start VOID Studio Editor.bat"] if (ROOT / path).exists()]
         add_result = run_git("add", "--", *add_paths)
         if add_result.returncode:
             messagebox.showerror("Git 添加失败", add_result.stderr or add_result.stdout, parent=self.root)

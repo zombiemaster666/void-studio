@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOID Studio 内容编辑器 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>VOID Studio 内容编辑器 系统架构图</h1>
+  <p class="sub">版本 V1.2 · 作者 ZombieMaster · Python 3 + Tkinter/ttk + Git + GitHub Pages</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="推送与同步流程" aria-selected="false">推送与同步流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="VOID Studio 内容编辑器 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图根据 VOID Studio 内容编辑器（tools/void_studio_editor.py）的实际实现绘制，模块、命令与文件路径均与源码一致。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '界面层 UI（Tkinter / ttk）', 'Python 3 · Tkinter/ttk · 主窗口占主屏幕 70% 居中 · 最小 900×600 · ScrollableFrame 滚轮滚动', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'EditorApp 主窗口', accent: C.c1, lines: ['标题「VOID STUDIO · 内容编辑器」；ttk 主题 vista', '工具栏：AI 模板提示词 · 导入 AI ZIP… · 预览网站 · 保存内容 · 查看推送日志 · 连接 GitHub 仓库… · 同步 GitHub · 一键推送 GitHub…', '连接栏：SOCKS 代理端口 · 连接速度 · 仓库状态', '进度条：推送阶段 / 百分比 / 传输大小 / 速度 + 取消上传'] },
+      { title: '标签页 Notebook', accent: C.c1, lines: ['项目 · 插件 · 实验室 · 联系入口（CollectionPage）', '首页与关于（SiteTextPage）', '启动设置（StartupSettingsPage）', '所有页面使用 ScrollableFrame，支持鼠标滚轮滚动'] },
+      { title: '状态与交互', accent: C.c1, lines: ['self.data：内存中的 site-content.json', 'self.status / self.speed_var / self.repo_var', 'self.sync_queue + root.after(100) 轮询后台结果', 'self.push_cancel：取消上传事件'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('页面读写 self.data；调用 app.save() / app.preview() / app.push() / app.sync_now()'); y += 22;
+
+    h = header('2', '页面与表单', 'CollectionPage · SiteTextPage · StartupSettingsPage · 资源选择与复制', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'CollectionPage', accent: C.c2, lines: ['项目 / 插件 / 实验室 / 联系入口：列表 + 表单', '字段类型：entry · text · text_area · list_area · choice · csv · bool · download · asset · html', '新增 / 删除 / _validate 校验 / flush 写回 / 空白条目自动忽略'] },
+      { title: 'SiteTextPage', accent: C.c2, lines: ['profile：eyebrow · title · description · status · featureTitle · featureDescription · avatar', 'sectionText：projectsTitle · projectsDescription · pluginsTitle · pluginsDescription · laboratoryTitle · contactTitle · contactDescription · aboutTitle · aboutDescription', 'about：title · description · interests · stack'] },
+      { title: 'StartupSettingsPage', accent: C.c2, lines: ['起始语言 · 主题 · 玻璃 · 壁纸场景', '面板跟随幅度 · 入场弹跳 · 卡片形状与尺寸', '三级方格视效开关 · 背景音乐与音乐律动'] },
+      { title: '资源选择与复制', accent: C.c2, lines: ['封面 → assets/images/projects/', '项目 ZIP → assets/downloads/<id>/<id>-project.zip', '架构图 HTML → assets/embeds/', '头像 → assets/images/avatar/ · 壁纸 → assets/images/backgrounds/ · 音频 → assets/audio/'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('read_data() / write_data()（.json.tmp 临时文件 + os.replace 原子写入）'); y += 22;
+
+    h = header('3', '数据与模板', 'data/site-content.json · 中英双语归一化 · AI 模板提示词 · AI ZIP 导入', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'data/site-content.json', accent: C.c3, lines: ['schemaVersion · profile · sectionText · projects · plugins · laboratory · about · contacts · defaults', '文本字段同时保存 zh 与 en：只填中文，保存时双写'] },
+      { title: '本地化归一化', accent: C.c3, lines: ['normalize_localized / normalize_localized_list', 'loc_pair / loc_list / blank_item / is_blank_item', 'normalize_template_item / normalize_text_patch'] },
+      { title: 'AI 模板提示词', accent: C.c3, lines: ['AI_PROMPT：完整项目包提示词', 'copy_prompt()：写入剪贴板 + tools/AI_TEMPLATE_PROMPT.md', '要求返回 void-studio-template.json + 嵌套项目 ZIP + 自包含架构图 HTML + 可选封面'] },
+      { title: 'AI ZIP 导入', accent: C.c3, lines: ['_read_template_zip：50 MB / 300 文件 / 100 MB 解压限制', 'validate_embed_html：UTF-8、≤ 2 MB、无外部资源与网络请求', '_resolve_asset_name：重名自动 -2/-3，相同文件复用', '_validate_template_item → _apply_template 合并到 self.data'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('run_git() / run_git_stream()（定位 git.exe · 缓存路径 · 代理环境变量 · 日志脱敏）'); y += 22;
+
+    h = header('4', 'Git 与同步', 'Git 执行层 · 启动同步 · 一键推送 · 连接 / 切换仓库 · 超大文件恢复', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Git 执行层', accent: C.c4, lines: ['_prepare_git：PATH → 缓存路径 → Program Files / LOCALAPPDATA / WindowsApps 常见路径', 'run_git / run_git_stream：cwd=ROOT、UTF-8、超时、流式进度、取消事件', '代理：http.proxy 的 socks5h 转为 http 供 Git Credential Manager 使用', '_log_git：写入 work/void-studio-editor.log，URL 凭据替换为 [credentials]'] },
+      { title: '启动同步 / 同步 GitHub', accent: C.c4, lines: ['git_remote_status：fetch origin + rev-list --left-right --count origin/main...HEAD', 'fast_forward_remote：merge --ff-only origin/main', 'stash_and_fast_forward / discard_and_fast_forward', '分叉不自动合并；网络失败只更新状态栏'] },
+      { title: '一键推送', accent: C.c4, lines: ['push()：save → git add 指定路径 → diff --cached → 100 MB 预检 → 确认 → ensure_git_identity → git commit', '_push_worker：fetch → 领先 / 落后检查 → oversized_committed_files → git push --progress origin HEAD:main', 'parse_push_progress：Counting / Compressing / Writing / Resolving / Total / To → 进度条', '取消：终止进程（exit 130），本地提交保留'] },
+      { title: '连接 / 切换仓库', accent: C.c4, lines: ['connect_repository / switch_repository', 'init -b main → set origin → fetch → 空仓库推送本地内容', '非空：备份 local-backup-<时间> 分支 → reset --hard origin/main', '分叉时询问是否用本地内容覆盖新仓库 main'] },
+      { title: '超大文件恢复', accent: C.c4, lines: ['oversized_staged_files / oversized_committed_files（> 100 MB）', '_handle_oversized_committed → _remove_oversized_and_retry', 'git reset --soft origin/main → git rm --cached → 清空对应 downloadUrl → 重新提交 → 继续推送'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('GitHub 仓库 origin/main · 本地 HTTP 预览服务 · 本地文件系统'); y += 22;
+
+    h = header('5', '外部系统与存储', 'GitHub · GitHub Pages · 本地预览服务 · 本地文件系统 · 运行环境', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'GitHub 仓库', accent: C.c5, lines: ['origin/main：zombiemaster666/void-studio', '推送后 GitHub Pages 自动部署网站'] },
+      { title: '本地 HTTP 预览', accent: C.c5, lines: ['ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler(directory=ROOT))', '随机端口启动本地服务并用默认浏览器打开'] },
+      { title: '本地文件系统', accent: C.c5, lines: ['data/site-content.json', 'assets/：images · downloads · embeds · audio', 'tools/void_studio_editor.py · tools/AI_TEMPLATE_PROMPT.md', 'work/void-studio-editor.log · .git/'] },
+      { title: '运行环境', accent: C.c5, lines: ['Start VOID Studio Editor.bat → python tools\\void_studio_editor.py', 'PyInstaller 单文件 exe（冻结模式）', '项目定位：exe 目录 → 当前目录 → %APPDATA%\\VOID Studio\\config.json → 文件夹选择框'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+
+    const noteLines = wrap('安全边界：导入 ZIP 不执行脚本 · 路径越界 / 符号链接 / 重复文件校验 · 架构图 HTML 自包含校验（≤ 2 MB）· Git 日志脱敏 · 推送前 100 MB 单文件限制检查', cw, 10.5);
+    for (const l of noteLines) {
+      out += textEl(pad, y + 10, l, { fs: 10.5, fill: C.subtle });
+      y += 14;
+    }
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '启动同步（打开后 300 ms）', '后台线程 _sync_worker → _sync_with_remote；结果经 sync_queue 回到主线程', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '检查仓库', accent: C.c1, lines: ['is_project_repository()：git rev-parse --show-toplevel 是否等于 ROOT', 'origin_url()：git remote get-url origin', 'git_remote_status()：git fetch origin → git rev-list --left-right --count origin/main...HEAD'] },
+      { title: '同步决策', accent: C.c1, lines: ['behind = 0 且 ahead = 0 → 已是最新', 'behind = 0 且 ahead > 0 → 本地有提交待推送', 'behind > 0 且 ahead = 0：工作区干净 → merge --ff-only origin/main；有本地修改 → 询问 stash / discard / skip', 'behind > 0 且 ahead > 0 → 已分叉，不自动合并'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('未连接仓库 → start_connect_flow（询问是否连接 GitHub 仓库）'); y += 22;
+
+    h = header('2', '一键推送：保存与暂存', 'push()：保存内容 → git add → 暂存检查 → 100 MB 预检 → 确认 → commit', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '保存与暂存', accent: C.c2, lines: ['save()：所有页面 flush 写回 self.data → write_data()', 'git add -- README.md 使用与推送排障说明.md index.html css js data assets versions .github tools "Start VOID Studio Editor.bat"（只添加存在的路径）', 'git diff --cached --name-only 获取暂存文件列表'] },
+      { title: '提交前检查', accent: C.c2, lines: ['oversized_staged_files()：暂存文件 > 100 MB → git reset 取消暂存并提示', '弹窗确认文件列表（最多显示 18 个）', 'ensure_git_identity()：缺少 user.name / user.email 时按 GitHub 账号或默认值写入本地配置', 'git commit -m "Update VOID STUDIO content"'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('_start_push_worker()：后台线程 + 进度条 + 取消事件'); y += 22;
+
+    h = header('3', '推送前检查与推送', '_push_worker：fetch → 领先 / 落后检查 → 超大文件检查 → git push --progress', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '远程状态检查', accent: C.c3, lines: ['git fetch origin', 'git rev-list --left-right --count origin/main...HEAD', 'behind > 0：分叉 → 提示手动同步；工作区脏 → 提示先同步；否则 merge --ff-only 拉取', 'ahead = 0 → 无需推送'] },
+      { title: '推送与进度', accent: C.c3, lines: ['oversized_committed_files()：已提交文件 > 100 MB → 进入恢复流程', 'git push --progress origin HEAD:main（超时 30 分钟）', 'parse_push_progress 解析 Counting / Compressing / Writing / Resolving / Total / To', '进度条显示阶段、百分比、传输大小与速度；取消 → 终止进程（exit 130），本地提交保留'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('推送失败 → 本地提交保留，可再次点击「一键推送 GitHub」重试'); y += 22;
+
+    h = header('4', '超大文件恢复', '已提交但超过 GitHub 100 MB 单文件上限时的处理', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '_handle_oversized_committed', accent: C.c4, lines: ['列出超限文件与大小，询问是否从本地尚未推送的提交中移除', '确认 → _remove_oversized_and_retry()'] },
+      { title: '_remove_oversized_and_retry', accent: C.c4, lines: ['git reset --soft origin/main → git rm --cached -- <文件>（磁盘原文件保留）', '_clear_download_links_for()：清空指向这些文件的 downloadUrl 并写回 data/site-content.json', '重新 git commit → 继续 _start_push_worker()'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('连接 / 切换仓库：connect_repo_dialog → connect_repository / switch_repository'); y += 22;
+
+    h = header('5', '连接 / 切换 GitHub 仓库', 'init -b main → set origin → fetch → 空仓库推送 / 非空仓库对齐', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '空仓库', accent: C.c5, lines: ['git init -b main → git remote set-url / add origin → git fetch origin', 'origin/main 不存在 → push_local_to_empty_remote()：git add -A → 100 MB 检查 → 首次提交 → git push -u origin HEAD:main'] },
+      { title: '非空仓库', accent: C.c5, lines: ['本地有差异 → 提交并创建 local-backup-<时间> 备份分支', 'git reset --hard origin/main 对齐 GitHub 最新内容', '本地编辑器版本较新时保留本地 tools/void_studio_editor.py', '分叉时询问是否用本地内容覆盖新仓库 main（force push）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', 'data/site-content.json', '网站唯一内容数据源；编辑器读取、校验并原子写回', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '顶层结构', accent: C.c1, lines: ['schemaVersion · profile · sectionText · projects[] · plugins[] · laboratory[] · about · contacts[] · defaults'] },
+      { title: 'profile / sectionText / about', accent: C.c1, lines: ['profile：eyebrow · title · description · status · featureTitle · featureDescription · avatar', 'sectionText：projectsTitle · projectsDescription · pluginsTitle · pluginsDescription · laboratoryTitle · contactTitle · contactDescription · aboutTitle · aboutDescription', 'about：title · description · interests[] · stack[]'] },
+      { title: 'defaults（启动设置）', accent: C.c1, lines: ['language · theme · glass · wallpaper · wallpaperAsset · motionStrength', 'entryBounceEnabled · entryBounceStrength · projectCardShape · projectCardSize · projectCardMinWidth', 'projectCoverPriorityLayout · projectClickExpandEnabled · projectSmallExpandEnabled · projectLargeExpandEnabled', 'projectSmallDefaultExpanded · projectLargeDefaultExpanded · projectSmallWidth / Height / ExpandedWidth / Height · projectLargeWidth / Height / ExpandedWidth / Height', 'projectThreeLevelVisualMode · musicSource · musicAutoplay · musicReactiveMotion · musicReactiveStrength'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('文本字段以 { zh, en } 保存；列表字段以 { zh: [], en: [] } 保存'); y += 22;
+
+    h = header('2', '项目字段（projects[]）', 'CollectionPage「项目」表单与 AI 模板清单字段一致', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '基础信息', accent: C.c2, lines: ['id：唯一 ID（小写字母、数字、连字符）', 'name · description · details · status：中文文本（zh / en 双写）', 'type：app / plugin / experiment · featured：首页重点项目', 'tags：技术标签数组 · linkLabel：链接按钮文字'] },
+      { title: '内容与资源', accent: C.c2, lines: ['features[] · updates[]：每行一条，渲染为独立列表项', 'architectureHtml：assets/embeds/<id>-architecture.html', 'cover：assets/images/projects/<id>.<png|jpg|jpeg|webp|gif>', 'downloadUrl：assets/downloads/<id>/<id>-project.zip 或 https:// 链接'] },
+      { title: '链接', accent: C.c2, lines: ['href：#板块锚点或 https:// 链接（可留空）', 'repository：https:// 仓库链接（可留空）', 'quarkUrl：夸克网盘链接（https://，可留空）', 'downloadUrl：项目源码 ZIP 或 HTTPS 下载地址（可留空）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('AI 模板 ZIP 导入：void-studio-template.json → 校验 → 资源重命名 → 合并到 self.data'); y += 22;
+
+    h = header('3', 'AI 模板 ZIP 与校验限制', '导入器 _read_template_zip / _validate_template_item / _apply_template', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'ZIP 结构', accent: C.c3, lines: ['void-studio-template.json（format: void-studio-template · schemaVersion: 1 · target: projects / plugins / laboratory / contacts / siteText）', 'assets/embeds/<id>-architecture.html', 'assets/downloads/<id>/<id>-project.zip', 'assets/images/projects/<id>.<ext>（可选封面）'] },
+      { title: '大小与数量限制', accent: C.c3, lines: ['ZIP ≤ 50 MB · 文件数 ≤ 300 · 解压后 ≤ 100 MB', '架构图 HTML ≤ 2 MB，UTF-8 编码', '图片：PNG / JPG / JPEG / WebP / GIF', '音频：MP3 / M4A / OGG / WAV / FLAC / AAC'] },
+      { title: '安全校验', accent: C.c3, lines: ['禁止绝对路径、..、反斜杠、符号链接、重复文件名', '架构图 HTML 禁止外部脚本、外部样式表、iframe、object/embed、远程图片、CSS 导入、远程资源地址、fetch / XHR / WebSocket / EventSource / sendBeacon', '重名资源自动改名 -2 / -3 并同步更新 cover / downloadUrl / architectureHtml', '内容完全相同的已有文件直接复用；导入器不执行 ZIP 中的脚本'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('Git 命令与本地文件：run_git / run_git_stream / _log_git'); y += 22;
+
+    h = header('4', 'Git 命令与本地文件', 'Git 执行层、日志与缓存位置', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '常用 Git 命令', accent: C.c4, lines: ['rev-parse --show-toplevel · remote get-url origin · config --get http.proxy', 'fetch origin · rev-list --left-right --count origin/main...HEAD · merge --ff-only origin/main', 'add -- <路径> · diff --cached --name-only · commit -m "Update VOID STUDIO content"', 'push --progress origin HEAD:main · stash push · reset --soft origin/main · rm --cached', 'init -b main · remote set-url / add origin · branch local-backup-<时间> · reset --hard origin/main'] },
+      { title: '本地文件', accent: C.c4, lines: ['data/site-content.json：网站内容数据', 'tools/void_studio_editor.py：编辑器源码', 'tools/AI_TEMPLATE_PROMPT.md：AI 模板提示词副本', 'work/void-studio-editor.log：Git 操作日志（URL 凭据脱敏）', '.git/void-studio-git-executable：git.exe 路径缓存（无 .git 时写入 work/）', '%APPDATA%\\VOID Studio\\config.json：exe 冻结模式保存的项目路径'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('本地预览与运行：ThreadingHTTPServer + 浏览器；Start VOID Studio Editor.bat / PyInstaller exe'); y += 22;
+
+    h = header('5', '本地预览与运行方式', 'preview() · Start VOID Studio Editor.bat · PyInstaller 单文件 exe', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '预览网站', accent: C.c5, lines: ['preview()：save() → ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler(directory=ROOT))', '后台线程 serve_forever，webbrowser.open 打开 http://127.0.0.1:<随机端口>/'] },
+      { title: '源码运行', accent: C.c5, lines: ['Start VOID Studio Editor.bat：cd /d "%~dp0" → python "tools\\void_studio_editor.py"', '依赖：Windows + Python 3（Tkinter 为内置库，无需安装第三方包）'] },
+      { title: 'exe 运行（冻结模式）', accent: C.c5, lines: ['PyInstaller --onefile --windowed --name "VOID-Studio-V1.2" tools/void_studio_editor.py', '_resolve_root()：exe 所在目录 → 当前工作目录 → %APPDATA%\\VOID Studio\\config.json → 文件夹选择框', '选择包含 data\\site-content.json 的项目文件夹后保存路径'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '推送与同步流程': drawFlow,
+    '数据与接口': drawData
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>

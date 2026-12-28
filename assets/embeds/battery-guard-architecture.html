@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Guard 断电守护 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Battery Guard 断电守护 系统架构图</h1>
+  <p class="sub">版本 V1.0 · 作者 ZombieMaster · 技术栈：Windows PowerShell、VBScript、计划任务、WMI、本机 HTTP 桥接、原生 HTML/CSS/JS、QQ 机器人 API</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="守护与推送流程" aria-selected="false">守护与推送流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+    <button type="button" role="tab" data-view="部署与运行" aria-selected="false">部署与运行</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="Battery Guard 断电守护 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图依据 Battery Guard 实际源码与运行配置绘制，覆盖电源守护脚本、本机桥接、QQ 事件监听、静态控制台与安装卸载流程，仅展示已实现的能力。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '浏览器控制台（ui/）', '纯静态页面 · file:// 直接打开 · 无构建步骤', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'index.html 控制台页面', accent: C.c1, lines: ['本机守护、消息送达、守护时间线、推送设置四块面板', '顶部状态条显示桥接连接状态与本地时间', '支持默认壁纸、浅色背景与本地自定义背景'] },
+      { title: 'dashboard.js 状态同步', accent: C.c1, lines: ['每 10 秒请求 GET /status 刷新电量、电源与任务状态', '保存设置 POST /settings，桥接离线时暂存 localStorage', '「重定向用户」清空 openId，等待新私聊重新绑定'] },
+      { title: 'glass-interactions.js 玻璃交互', accent: C.c8, lines: ['指针位置驱动 .lg-panel 与 .lg-lens 高光', '按 data-lg-motion 计算轻微视差位移', '尊重 prefers-reduced-motion，触屏不启用'] },
+      { title: '样式与背景资源', accent: C.c1, lines: ['glass-tokens.css 主题变量与明暗色板', 'liquid-glass.css 玻璃面板、透镜与折射样式', 'dashboard.css 布局覆盖；default-background.png 默认壁纸'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('file:// 打开页面 · 跨域请求 127.0.0.1:8766（Origin: null）'); y += 22;
+
+    h = header('2', '本机桥接服务（bridge/BatteryGuard-Bridge.ps1）', 'System.Net.HttpListener · 仅回环监听 · 计划任务登录启动', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'HttpListener 回环服务', accent: C.c2, lines: ['仅监听 http://127.0.0.1:8766/', '计划任务 BatteryGuardBridge 登录时隐藏启动', '启动结果写入 bridge-startup.log'] },
+      { title: 'GET /status 状态聚合', accent: C.c2, lines: ['WMI 读取当前电量与 AC 状态', '读取计划任务状态与上次运行时间', '解析日志最近投递、脱敏接收人与监听器状态'] },
+      { title: 'POST /settings 设置写回', accent: C.c2, lines: ['校验 intervalMinutes ∈ {1,3,5,10,15}', '更新 reminderWords 与 openId 并写回配置', '配置文件缺失时返回 409，不创建新配置'] },
+      { title: 'CORS 与安全边界', accent: C.c6, lines: ['仅放行 Origin: null 与 127.0.0.1/localhost', '允许 GET、POST、OPTIONS 与 Content-Type', '不读取、不返回 appSecret'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('读取 battery-config.json · 解析 battery-monitor.log · 读取 qq-listener-state.json'); y += 22;
+
+    h = header('3', '电源守护脚本（battery-monitor.ps1）', '计划任务每分钟触发 · 单实例互斥锁 · WMI 读取电源状态', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '计划任务 BatteryGuard', accent: C.c3, lines: ['每分钟触发一次，wscript.exe 隐藏启动 VBS', 'VBS 以隐藏窗口调用 battery-monitor.ps1', '允许电池供电启动，3 分钟执行上限，IgnoreNew'] },
+      { title: '单实例与僵尸清理', accent: C.c3, lines: ['命名互斥锁 BatteryGuard-Mutex，上一轮未结束则跳过', '清理运行超过 5 分钟的旧 battery-monitor.ps1 进程', '每轮结束即退出，不常驻内存'] },
+      { title: '电源状态读取', accent: C.c3, lines: ['root\\wmi BatteryStatus.PowerOnline 判断 AC', '失败回退 Win32_ComputerSystem.PowerSupplyState', 'Win32_Battery.EstimatedChargeRemaining 读电量'] },
+      { title: '通知状态机', accent: C.c3, lines: ['拔电立即提醒；首次电池供电发初始提醒', '电池供电按 intervalMinutes 播报，失败按 lastAttempt 重试', '接电恢复提醒；低电量提醒一次，接电后重置'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('状态写入 battery-state.json · 日志追加 battery-monitor.log'); y += 22;
+
+    h = header('4', 'QQ 推送与事件监听', 'QQ 机器人开放接口 · access_token 缓存 · Gateway WebSocket', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Send-QQ 私聊推送', accent: C.c4, lines: ['reminderWords 作为每条消息前缀', 'POST /v2/users/{openId}/messages，msg_type=0', '显式 UTF-8 编码，Authorization: QQBot token'] },
+      { title: 'access_token 缓存', accent: C.c4, lines: ['POST bots.qq.com/app/getAppAccessToken', 'token 与过期时间写入 qq-token.json', '提前 60 秒过期；发送失败删除缓存下次重取'] },
+      { title: 'QQ-OpenId-Listener.ps1', accent: C.c4, lines: ['计划任务 BatteryGuardQQListener 登录时启动', '连接 QQ Gateway WebSocket，intents=33554432', '处理 Hello、Identify、心跳与重连指令'] },
+      { title: 'openId 自动捕获', accent: C.c4, lines: ['监听 C2C_MESSAGE_CREATE 事件的 author.user_openid', '仅在配置 openId 为空时写入，不覆盖手动接收人', '状态写 qq-listener-state.json，事件记 qq-events.log'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('外部接口：bots.qq.com · api.sgroup.qq.com · QQ Gateway WebSocket'); y += 22;
+
+    h = header('5', '安装、卸载与运行数据', 'UAC 提权安装 · 任务归属校验 · 隐藏启动器', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Install-BatteryGuard.ps1', accent: C.c5, lines: ['Install.bat 启动，自动 UAC 提权', '保留已有 openId、凭据与全部设置', '注册三个计划任务并打开 ui/index.html'] },
+      { title: 'Uninstall-BatteryGuard.ps1', accent: C.c6, lines: ['校验安装目录核心脚本，防止误删', '只移除动作指向本目录的同名计划任务', '方式 1 保留文件；方式 2 延迟删除整个目录'] },
+      { title: 'Open-WebUI.vbs 启动器', accent: C.c2, lines: ['%TEMP% 锁文件防 30 秒内重复点击', 'WinHTTP 探测 /status，未就绪则启动桥接并等待', '失败弹窗提示 bridge-startup.log；AppActivate 防重复开页'] },
+      { title: '运行数据文件', accent: C.c3, lines: ['battery-config.json：凭据与守护参数', 'battery-state.json：上次电源状态与提醒时间', 'qq-token.json、bridge-config.json 与日志文件'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '计划任务触发', '每分钟一次 · 隐藏窗口 · 单实例互斥锁', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '每分钟触发', accent: C.c1, lines: ['计划任务 BatteryGuard 启动 wscript.exe', '执行 battery-monitor.vbs，隐藏调用 battery-monitor.ps1', '互斥锁 BatteryGuard-Mutex 获取失败则直接退出'] },
+      { title: '旧实例清理', accent: C.c1, lines: ['查找命令行包含 battery-monitor.ps1 的 powershell.exe', '运行超过 5 分钟且非当前进程的实例强制结束', '避免卡死旧实例长期占用互斥锁'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('读取 battery-config.json 与 battery-state.json'); y += 22;
+
+    h = header('2', '读取电源状态', 'WMI 查询 · 失败回退 · 无法读取则跳过本轮', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'AC 连接状态', accent: C.c3, lines: ['root\\wmi BatteryStatus.PowerOnline', '失败回退 Win32_ComputerSystem.PowerSupplyState', '无法读取时记录日志并跳过本轮'] },
+      { title: '电池电量', accent: C.c3, lines: ['Win32_Battery.EstimatedChargeRemaining', '读取失败时电量记为未知', '与上次 onAC、lastNotify、lastAttempt、lowWarned 比较'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('按当前 AC 状态与上次状态分支'); y += 22;
+
+    h = header('3', '电源状态分支', '拔电立即提醒 · 电池供电定时播报 · 接电恢复提醒', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '拔掉电源', accent: C.c2, lines: ['上次 onAC=true → 当前 false 且非首次运行', '立即推送断电提醒与当前电量', '可选调用 saverOnPath -Mode saverMode 进入省电模式'] },
+      { title: '持续电池供电', accent: C.c2, lines: ['首次运行：发送初始电池供电提醒', '距上次成功提醒 ≥ intervalMinutes：播报电量', '上次失败：按 lastAttempt 间隔重试，避免每分钟刷屏'] },
+      { title: '重新接通电源', accent: C.c2, lines: ['上次 onAC=false → 当前 true', '推送恢复提醒并停止电量播报', '可选调用 saverOffPath -Quiet 退出省电模式'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('低电量判断独立执行，可与主提醒同轮发送'); y += 22;
+
+    h = header('4', '低电量与自动休眠', '每轮放电只提醒一次 · 接电后重置 · 可选自动休眠', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '低电量提醒', accent: C.c5, lines: ['电量 ≤ lowWarnPercent 且 lowWarned=false', '发送一次「电量只剩 X%」提醒', '发送成功才置位 lowWarned；接通电源后重置'] },
+      { title: '自动休眠', accent: C.c6, lines: ['autoHibernatePercent > 0 且电量 ≤ 阈值', '发送休眠通知，等待 3 秒', '执行 shutdown /h /f 并结束本轮'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('需要发送的消息进入 Send-QQ'); y += 22;
+
+    h = header('5', 'QQ 推送', 'reminderWords 前缀 · token 缓存 · 失败删除缓存', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '消息组装', accent: C.c4, lines: ['reminderWords 非空时作为前缀拼在正文前', 'openId 为空则记录日志并跳过推送', '正文与 msg_type=0 组成 JSON，显式 UTF-8 编码'] },
+      { title: 'Token 获取与缓存', accent: C.c4, lines: ['读取 qq-token.json，未过期且剩余 > 30 秒直接复用', '否则 POST bots.qq.com/app/getAppAccessToken', '按 expires_in 提前 60 秒写入过期时间'] },
+      { title: '发送与失败处理', accent: C.c4, lines: ['POST api.sgroup.qq.com/v2/users/{openId}/messages', 'Authorization: QQBot token', '成功写「发送成功」日志；失败写日志并删除 token 缓存'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('成功更新 lastNotify；失败只更新 lastAttempt'); y += 22;
+
+    h = header('6', '状态落盘与退出', '每轮结束进程退出 · 等待下一次计划任务', C.c8);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'battery-state.json', accent: C.c8, lines: ['onAC、percent、lastNotify、lastAttempt', 'lowWarned、updatedAt', '下一轮计划任务据此判断状态变化与提醒间隔'] },
+      { title: 'battery-monitor.log', accent: C.c8, lines: ['记录发送成功/失败、自动省电、自动休眠与运行异常', '桥接服务解析最近 120 行判断投递状态', '每轮结束进程退出，等待下一次触发'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '本机桥接 HTTP 接口', '仅回环 127.0.0.1:8766 · JSON 响应 · 跨域白名单', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'GET /status', accent: C.c2, lines: ['connected、batteryPercent、onAC', 'guardRunning、taskState、lastTaskRun', 'recipient、openId、botState、listenerState', 'lastDelivery、deliveryState、lastLog、intervalMinutes、reminderWords'] },
+      { title: 'POST /settings', accent: C.c2, lines: ['intervalMinutes 仅允许 1、3、5、10、15', 'reminderWords 与 openId 可更新，openId 会 trim', '写回 battery-config.json 后返回 {"ok":true}'] },
+      { title: 'OPTIONS 与 CORS', accent: C.c6, lines: ['预检返回 204', '仅 Origin: null 或 127.0.0.1/localhost 获得 Allow-Origin', '允许 GET、POST、OPTIONS 与 Content-Type'] },
+      { title: '错误响应', accent: C.c6, lines: ['配置缺失返回 409', '非法频率返回 400', '未知路径返回 404，异常返回 500 JSON'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('页面每 10 秒轮询 /status · 保存设置调用 /settings'); y += 22;
+
+    h = header('2', '配置文件 battery-config.json', '凭据、提醒阈值、省电脚本与提醒前缀', C.c1);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'QQ 凭据', accent: C.c1, lines: ['appId：QQ 机器人 AppID', 'appSecret：QQ 机器人 AppSecret（明文保存）', 'openId：私聊接收人 openId'] },
+      { title: '提醒与阈值', accent: C.c1, lines: ['intervalMinutes：电量播报间隔，默认 5 分钟', 'lowWarnPercent：低电量提醒阈值，默认 20', 'autoHibernatePercent：自动休眠阈值，默认 0 关闭', 'reminderWords：每条推送前的前缀文案'] },
+      { title: '省电与电池参数', accent: C.c1, lines: ['batteryWh：电池容量，用于估算剩余可用小时', 'autoSaver：是否自动切换省电模式', 'saverMode：传给省电脚本的 -Mode 参数', 'saverOnPath / saverOffPath：省电脚本路径'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('守护脚本读取 · 桥接 /settings 写回 · 监听器仅在 openId 为空时写入'); y += 22;
+
+    h = header('3', '运行状态与缓存文件', '各脚本独立写入 · 桥接只读聚合展示', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'battery-state.json', accent: C.c3, lines: ['onAC、percent、updatedAt', 'lastNotify、lastAttempt：上次成功/尝试时间', 'lowWarned：本轮放电是否已发低电量提醒'] },
+      { title: 'qq-token.json', accent: C.c3, lines: ['token：QQ access_token', 'expiry：过期时间（提前 60 秒）', '发送失败时删除，下次重新获取'] },
+      { title: 'bridge/qq-listener-state.json', accent: C.c3, lines: ['status：connecting、connected、captured、error 等', 'detail：状态说明', 'updatedAt：更新时间'] },
+      { title: 'bridge/bridge-config.json', accent: C.c3, lines: ['batteryGuardPath：守护目录，默认 ..', 'taskName：计划任务名，默认 BatteryGuard', 'port：监听端口，默认 8766'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('状态文件由各脚本独立写入 · 桥接只读聚合展示'); y += 22;
+
+    h = header('4', '日志文件', '排障与投递状态判断', C.c7);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'battery-monitor.log', accent: C.c7, lines: ['发送成功 -> openId : 消息正文', '发送失败、自动启用/退出省电模式', '触发自动休眠、运行异常'] },
+      { title: 'bridge/qq-events.log', accent: C.c7, lines: ['记录事件时间与事件类型', 'C2C_MESSAGE_CREATE 只记 openIdPresent 布尔值', '不记录 openId 明文'] },
+      { title: 'bridge/bridge-startup.log', accent: C.c7, lines: ['记录监听地址与启动时间', '启动失败时记录异常原因', 'Open-WebUI.vbs 启动失败时提示该文件'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('日志用于排障与桥接状态判断'); y += 22;
+
+    h = header('5', '外部 QQ 接口', 'QQ 机器人开放平台 · HTTPS 与 WebSocket', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '获取 access_token', accent: C.c4, lines: ['POST https://bots.qq.com/app/getAppAccessToken', '请求体：appId、clientSecret', '返回 access_token 与 expires_in'] },
+      { title: '发送私聊消息', accent: C.c4, lines: ['POST https://api.sgroup.qq.com/v2/users/{openId}/messages', 'Authorization: QQBot <token>', '请求体：content、msg_type=0'] },
+      { title: '获取 Gateway 地址', accent: C.c4, lines: ['GET https://api.sgroup.qq.com/gateway', 'Authorization: QQBot <token>', '返回 WebSocket 连接地址 url'] },
+      { title: 'QQ Gateway 事件', accent: C.c4, lines: ['op 10 Hello：返回 heartbeat_interval', 'op 2 Identify：intents=33554432（C2C 私聊事件）', 'op 0 Dispatch：C2C_MESSAGE_CREATE 取 author.user_openid'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('token 缓存 qq-token.json · 事件日志 qq-events.log'); y += 22;
+
+    h = header('6', 'Windows 计划任务', '安装器注册 · 隐藏运行 · 登录或定时触发', C.c8);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'BatteryGuard', accent: C.c8, lines: ['触发：安装后 1 分钟开始，每 1 分钟重复', '动作：wscript.exe battery-monitor.vbs', '设置：隐藏、允许电池启动、3 分钟上限、IgnoreNew'] },
+      { title: 'BatteryGuardBridge', accent: C.c8, lines: ['触发：当前用户登录时', '动作：powershell.exe 隐藏运行 BatteryGuard-Bridge.ps1', '设置：隐藏、StartWhenAvailable、IgnoreNew'] },
+      { title: 'BatteryGuardQQListener', accent: C.c8, lines: ['触发：当前用户登录时', '动作：powershell.exe 隐藏运行 QQ-OpenId-Listener.ps1', '仅配置了 appId 与 appSecret 时注册'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawDeploy(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '安装流程', 'Install.bat → UAC 提权 → 保留配置 → 注册计划任务', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'Install.bat', accent: C.c1, lines: ['切换到脚本所在目录', '调用 powershell.exe -ExecutionPolicy Bypass', '运行 Install-BatteryGuard.ps1'] },
+      { title: '权限与目录', accent: C.c1, lines: ['非管理员时以 RunAs 重新启动自身', '询问安装目录，直接回车使用当前目录', '目录不同时复制脚本、bridge 与 ui'] },
+      { title: '配置保留与 QQ 设置', accent: C.c1, lines: ['读取已有 battery-config.json 保留 openId、凭据与设置', '可选输入 AppID 与 AppSecret（SecureString 不回显）', '写入 battery-config.json 与 bridge/bridge-config.json'] },
+      { title: '注册并启动', accent: C.c1, lines: ['注册 BatteryGuard、BatteryGuardBridge、BatteryGuardQQListener', '启动桥接、监听器与守护任务', '打开 ui/index.html 并提示用手机给机器人发私聊'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('安装完成后由计划任务接管守护与桥接'); y += 22;
+
+    h = header('2', '一键启动与网页访问', '启动.bat → Open-WebUI.vbs → 探测桥接 → 打开控制台', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '启动.bat', accent: C.c2, lines: ['切换到当前版本目录', '调用 wscript.exe 运行 Open-WebUI.vbs', '不保留命令行窗口'] },
+      { title: 'Open-WebUI.vbs', accent: C.c2, lines: ['%TEMP% 锁文件防止 30 秒内重复点击', 'WinHTTP 探测 http://127.0.0.1:8766/status', '未就绪则隐藏启动桥接并最多等待 20 秒'] },
+      { title: '浏览器打开', accent: C.c2, lines: ['桥接就绪后打开 ui/index.html', 'AppActivate("Battery Guard") 已打开则激活', '启动失败弹窗提示 bridge-startup.log 路径'] },
+      { title: '控制台能力', accent: C.c2, lines: ['查看电量、电源、任务、接收人与最近投递', '调整播报频率、提醒内容与接收人 openId', '切换默认壁纸、浅色背景与本地自定义背景'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('页面通过 file:// 打开，桥接仅监听回环地址'); y += 22;
+
+    h = header('3', '卸载与归属校验', '只清理本安装目录对应的任务与进程', C.c6);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'Uninstall.bat', accent: C.c6, lines: ['调用 Uninstall-BatteryGuard.ps1', '非管理员时以 RunAs 重新启动自身', '提供 1 只卸载任务、2 完整卸载、0 取消'] },
+      { title: '防误删校验', accent: C.c6, lines: ['校验目录内存在 battery-monitor.ps1、battery-monitor.vbs、桥接脚本', '只移除动作命令行包含本安装目录的同名任务', '同名但指向其他目录的任务保留并提示'] },
+      { title: '进程清理与目录删除', accent: C.c6, lines: ['结束命令行引用本目录脚本的 powershell.exe', '方式 1 保留程序、配置与日志', '方式 2 启动隐藏 PowerShell 延迟 2 秒删除安装目录'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('卸载前先停止任务与后台进程'); y += 22;
+
+    h = header('4', '安全边界与注意事项', '回环监听 · 接收人保护 · 凭据与日志保护', C.c7);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '回环与跨域边界', accent: C.c7, lines: ['桥接只监听 127.0.0.1:8766', 'CORS 仅放行 Origin: null 与 localhost', '不读取、不返回 appSecret'] },
+      { title: '接收人保护', accent: C.c7, lines: ['监听器只在 openId 为空时自动写入', '手动设置的接收人不会被新私聊覆盖', '网页「重定向用户」先清空 openId 再等待新私聊'] },
+      { title: '凭据与日志', accent: C.c6, lines: ['battery-config.json 明文保存 appSecret 与 openId', 'battery-monitor.log 的发送成功行包含完整 openId', '部署时需限制安装目录访问权限，外发日志前先脱敏'] },
+      { title: '运行环境', accent: C.c8, lines: ['Windows 内置 PowerShell、WScript、计划任务与 WMI', '无第三方依赖；网页为纯静态文件', '需要 QQ 开放平台机器人 AppID/AppSecret 与 C2C 事件权限'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '守护与推送流程': drawFlow,
+    '数据与接口': drawData,
+    '部署与运行': drawDeploy
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
