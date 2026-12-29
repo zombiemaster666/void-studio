@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X Enhance 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>X Enhance 系统架构图</h1>
+  <p class="sub">版本 1.0.0 · 作者 ZombieMaster · Kotlin · Jetpack Compose · Media3 ExoPlayer · Android WebView · Room · DataStore</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="视频流解析流程" aria-selected="false">视频流解析流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+    <button type="button" role="tab" data-view="安全与权限" aria-selected="false">安全与权限</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="X Enhance 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图根据 X Enhance V1.0（com.xenhance.app）实际源码与运行流程绘制，涵盖隐藏 WebView 解析 X 网页 DOM、Media3 播放、点赞收藏、SaveTwitter 下载、Room / DataStore 存储与安全边界。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '界面层 UI', 'Jetpack Compose · Material 3 深色主题 · 底部导航', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '视频流页 FeedScreen', accent: C.c1, lines: ['全屏 VideoPage：Media3 ExoPlayer 播放 MP4 / HLS', '底部作者头像、名称、推文文案、自绘细进度条', '右侧点赞 / 收藏 / 下载；顶部网速与内容筛选菜单'] },
+      { title: '原网页增强页 HomeScreen', accent: C.c1, lines: ['与视频流共用同一个 WebView 加载 x.com/home', '仅视频筛选开关、状态提示、注入「下载」按钮', '进入时自动滚到视频流当前那条推文'] },
+      { title: '下载 / 历史 / 设置页', accent: C.c1, lines: ['下载页四状态：正在下载 / 等待 / 已完成 / 失败', '历史页：搜索、排序、作者筛选、存相册、删文件', '设置页：视频流来源、下载、外观、关于（作者信息）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('Compose 事件回调 · StateFlow 状态驱动'); y += 22;
+
+    h = header('2', '状态与业务层', 'ViewModel · DownloadCoordinator', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'FeedViewModel', accent: C.c2, lines: ['维护 TweetVideo 列表、当前页与焦点推文', '点赞 / 收藏乐观更新并等待 JS 真实结果', '内容筛选持久化、来源切换、一键下载与网页后备', '加载 / 未登录 / 错误 / 空状态管理'] },
+      { title: 'DownloadCoordinator', accent: C.c2, lines: ['视频流一键下载：解析当前推文并选最高画质', '同一推文进行中或已完成时不重复下载', 'SaveTwitter 需验证时打开受控网页后备'] },
+      { title: '其他 ViewModel', accent: C.c2, lines: ['SettingsViewModel：设置读写与服务连接测试', 'HomeViewModel：原网页筛选状态与下载请求', 'HistoryViewModel：历史搜索、排序与作者筛选'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('evaluateJavascript 注入指令 · JS Bridge 回传 JSON'); y += 22;
+
+    h = header('3', '数据 WebView 与解析层', '隐藏 WebView 会话 · 注入 JS 脚本', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'FeedWebSession', accent: C.c3, lines: ['视频流与原网页共用同一个 WebView 实例', '一次性注册 XEnhanceFeedBridge 与 XEnhanceBridge', '切换模式只切换回调，不重新加载页面'] },
+      { title: 'web_feed_parser.js', accent: C.c3, lines: ['扫描 DOM 提取视频推文、作者、文案与时长', '静音触发 X 播放器并捕获 HLS / MP4 地址', '真实点击点赞 / 收藏并读取 aria-pressed 状态', '自动点击「显示」展开敏感内容并标记 sensitive', '按设置切换「为你推荐 / 正在关注」页签'] },
+      { title: 'web_filter.js', accent: C.c3, lines: ['原网页模式仅保留视频推文，隐藏广告与非视频', '为每条视频推文注入「下载」按钮', '虚拟滚动压缩 / 恢复，结构变化时安全降级'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('Repository 读写设置、任务与历史'); y += 22;
+
+    h = header('4', '下载与存储层', 'Repository · DataStore · Room · MediaStore', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'SettingsRepository / DataStore', accent: C.c4, lines: ['DataStore Preferences 持久化全部设置', 'feed_content_filter 等内容筛选与来源设置', 'SecureStore：Android Keystore AES/GCM 加密 API 密钥'] },
+      { title: 'DownloadQueueManager / Engine', accent: C.c4, lines: ['并发调度（默认 2 并发）、暂停 / 继续 / 取消 / 重试', 'OkHttp Range 断点续传、MP4 box 头完整性校验', '403 / 404 / 410 判定地址失效不可重试', 'DownloadWorker：WorkManager 前台任务（dataSync）'] },
+      { title: 'Repository / AppDatabase', accent: C.c4, lines: ['Room 两张表：download_tasks、download_records', 'MediaStore 发布到 Movies/X Enhance 或 Download/X Enhance', '文件命名：作者_推文ID_序号.mp4，自动去重命名'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('HTTPS 请求 · 媒体流播放 · 系统媒体库与通知'); y += 22;
+
+    h = header('5', '外部服务与系统能力', 'X 网页 · SaveTwitter · Android 系统组件', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'X 网页与 video.twimg.com', accent: C.c5, lines: ['隐藏 WebView 加载 https://x.com/home（已登录会话）', 'X 新版 DOM 无 data-testid，article 嵌套转帖', 'HLS 主播放列表 / 分离视频+音频流 / 渐进式 MP4'] },
+      { title: 'SaveTwitter', accent: C.c5, lines: ['POST https://savetwitter.net/api/ajaxSearch 解析清晰度', 'Cloudflare 挑战或 403 → 受控 WebView 手动验证', '不绕过 Turnstile 人机验证'] },
+      { title: 'Android 系统能力', accent: C.c5, lines: ['Media3 ExoPlayer（MergingMediaSource 合并音视频）', 'WorkManager、MediaStore、通知、Keystore', 'WebView Cookie 会话、系统浏览器打开官网'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '打开应用与加载页面', '打开即进入全屏视频流', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '隐藏 WebView 加载 x.com/home', accent: C.c1, lines: ['复用已登录的 X 网页会话（Cookie 保留）', 'onPageFinished 注入 web_feed_parser.js 并 start()', '按设置的视频流来源切到「为你推荐」或「正在关注」页签'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('页面就绪，开始扫描 DOM'); y += 22;
+
+    h = header('2', '扫描并识别视频推文', 'MutationObserver + 1500ms 定时扫描', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '解析 DOM 中的视频推文', accent: C.c2, lines: ['识别 article 视频推文，嵌套转帖只保留内层', '提取作者 / 头像 / 文案 / 时长 / 宽高比 / 点赞 / 收藏', '含「内容警告 / 隐藏」的推文标记 sensitive = true', '增量签名去重，状态变化时重新回传'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('未展开的敏感推文先自动展开'); y += 22;
+
+    h = header('3', '敏感内容自动展开', 'revealSensitive(article)', C.c6);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '自动点击「显示 / Show」', accent: C.c6, lines: ['检测「内容警告 / 敏感内容 / 成人内容」文案', '自动点击「显示 / Show」（同推文 4 秒节流）', '视频挂载后按正常流程解析；不绕过 X 访问控制'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('视频无直链，进入地址捕获'); y += 22;
+
+    h = header('4', '捕获真实播放地址', '静音触发 X 播放器 · 从网络资源记录捕获', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '进入 media viewer 捕获 HLS / MP4', accent: C.c3, lines: ['X 新版 <video> 只有 poster，点击播放进入 media viewer', '从 performance 资源记录按视频 ID 捕获请求', '优先 HLS 主播放列表 → 渐进式 MP4 → 分离 pl/avc1 + pl/mp4a', 'history.back() 返回时间线，继续解析下一条'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('JS Bridge 回传解析结果'); y += 22;
+
+    h = header('5', '回传原生并渲染播放', 'FeedBridge → TweetVideo → FeedPager', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '校验并映射为 TweetVideo', accent: C.c4, lines: ['仅接受可信 x.com 页面、HTTPS 地址与合法推文 ID', 'FeedViewModel 合并去重，驱动全屏 ExoPlayer 播放', '分离的视频 / 音频 HLS 用 MergingMediaSource 合并', '顶部居中显示实时网速：Wi-Fi / 移动网络 · KB/s'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('按当前内容筛选过滤'); y += 22;
+
+    h = header('6', '内容筛选', 'FeedContentFilter 三档', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '全部内容', accent: C.c5, lines: ['显示全部视频推文（默认）'] },
+      { title: '敏感内容', accent: C.c5, lines: ['只显示 sensitive = true 的推文'] },
+      { title: '非敏感内容', accent: C.c5, lines: ['只显示 sensitive = false 的推文', '无匹配时显示「当前筛选下没有视频推文」与「显示全部内容」'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('点赞 / 收藏 / 下载 / 原网页联动'); y += 22;
+
+    h = header('7', '互动、下载与原网页联动', '点赞收藏真实点击 · 一键下载 · 同一条视频同步', C.c7);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '点赞 / 收藏', accent: C.c7, lines: ['解析器在已登录网页中真实点击并读取 aria-pressed', '结果经 onAction 回传，更新图标与提示'] },
+      { title: '下载', accent: C.c7, lines: ['requestQuickDownload 解析当前推文并选最高画质', 'SaveTwitter 需验证时打开受控 WebView 由用户完成'] },
+      { title: '原网页联动', accent: C.c7, lines: ['进入原网页：scrollToTweet 滚到当前视频', '返回视频流：getVisibleVideoTweetId 定位同一条视频'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '核心数据模型', 'Kotlin data class', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'TweetVideo', accent: C.c1, lines: ['tweetId / tweetUrl / author / text', 'playbackUrl / audioUrl / thumbnailUrl', 'durationMs / aspectRatio', 'liked / bookmarked / sensitive'] },
+      { title: 'AppSettings', accent: C.c1, lines: ['feedSource：为你推荐 / 正在关注', 'feedContentFilter：全部 / 敏感 / 非敏感', 'autoplay、defaultMuted、preloadVideo、defaultQuality', 'maxConcurrentDownloads、retryCount、allowMobileDownload', 'themeMode、density、apiConfig'] },
+      { title: 'DownloadTask / ResolvedVideo', accent: C.c1, lines: ['状态：QUEUED / DOWNLOADING / PAUSED / COMPLETED / FAILED', 'downloadedBytes / totalBytes / speedBytesPerSec', 'qualityLabel / fileName / localUri / isMock'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('持久化到本地存储'); y += 22;
+
+    h = header('2', '本地存储与文件', 'DataStore · Keystore · Room · MediaStore', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'DataStore Preferences', accent: C.c4, lines: ['xenhance_settings 文件', 'feed_content_filter 等内容筛选与来源设置', '键值对持久化，重启后保持'] },
+      { title: 'SecureStore', accent: C.c4, lines: ['Android Keystore AES-256-GCM 加密', 'SharedPreferences xenhance_secure 保存密文', '仅用于自定义 API 密钥'] },
+      { title: 'Room AppDatabase', accent: C.c4, lines: ['download_tasks：下载任务队列与进度', 'download_records：下载历史记录', '启动时重置残留下载中任务'] },
+      { title: '文件与媒体库', accent: C.c4, lines: ['分片文件 partial → 私有目录最终文件', 'MediaStore 发布到 Movies/X Enhance 或 Download/X Enhance', 'FileProvider 生成 content:// 分享 / 打开'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('JS Bridge 与页面交互接口'); y += 22;
+
+    h = header('3', 'JS Bridge 接口', '只接受可信 X 页面调用', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'XEnhanceFeedBridge', accent: C.c3, lines: ['onTweets(payload)：视频推文数组 JSON', 'onStatus(payload)：登录状态、推文数、视频数', 'onAction(payload)：点赞 / 收藏结果与当前状态'] },
+      { title: 'JS 控制指令', accent: C.c3, lines: ['toggleLike / toggleBookmark 真实点击', 'setSource / requestMore / scrollToTweet', 'getVisibleVideoTweetId 返回视口最上方视频推文', 'reset / start / stop 生命周期控制'] },
+      { title: 'XEnhanceBridge（原网页筛选）', accent: C.c3, lines: ['onDownloadRequest(tweetUrl, username, tweetId)', 'onStatus(payload)：识别数 / 隐藏数 / 降级状态', 'web_filter.js 注入下载按钮与筛选状态'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('外部服务与媒体协议'); y += 22;
+
+    h = header('4', '外部接口与协议', 'X 网页 · SaveTwitter · 可选自定义 API', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'X 网页', accent: C.c5, lines: ['https://x.com/home 时间线 DOM（已登录会话）', '/status/<id>/mediaviewer 触发 X 播放器', 'video.twimg.com：/pl/*.m3u8、/pl/avc1/、/pl/mp4a/、/vid/*.mp4'] },
+      { title: 'SaveTwitter', accent: C.c5, lines: ['POST https://savetwitter.net/api/ajaxSearch', '表单：q=<推文URL>&lang=en&cftoken=', '解析返回 HTML 中的 Download MP4 链接（dl.snapcdn.app）', 'cf-mitigated: challenge / 403 → 受控 WebView /en4'] },
+      { title: '自定义 API（可选）', accent: C.c5, lines: ['Retrofit + JSON 路径映射（videosPath / urlField 等）', '仅在用户配置并启用后生效', '不内置任何猜测的第三方接口'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawSecurity(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '网络与来源边界', 'WebView 白名单 · JS Bridge 校验 · 下载地址校验', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'WebView 域名白名单', accent: C.c1, lines: ['仅 x.com / twitter.com 及 Google / Apple 登录域名留在应用内', '其他链接交给系统浏览器；intent: / mailto: / tel: 交给系统', 'usesCleartextTraffic=false，禁止明文 HTTP'] },
+      { title: 'JS Bridge 来源校验', accent: C.c1, lines: ['只接受可信 X 页面的调用', 'URL 由主线程维护缓存，Bridge 只读缓存', '非法推文 ID / 用户名 / 链接直接拒绝'] },
+      { title: '下载地址校验', accent: C.c1, lines: ['仅允许 HTTPS 且属于 snapcdn.app / twimg.com / x.com / twitter.com', '拒绝内网、localhost、javascript: 等地址'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('凭据与隐私保护'); y += 22;
+
+    h = header('2', '凭据与隐私', '不接触 X 凭据 · 本地加密存储', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '不接触 X 凭据', accent: C.c2, lines: ['不读取、不导出 X Cookie / 密码 / 令牌', '登录、点赞、收藏都在 WebView 页面内完成', '不把 X Cookie 传给 SaveTwitter'] },
+      { title: '自定义 API 密钥', accent: C.c2, lines: ['Android Keystore AES-256-GCM 加密保存', '日志不输出密钥、Cookie 等敏感信息', 'allowBackup=false，不参与系统备份'] },
+      { title: '真实结果原则', accent: C.c2, lines: ['解析失败显示真实错误，不伪造推文或下载', 'Mock 服务结果始终标记 isMock，不冒充真实下载'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('人机验证与访问控制'); y += 22;
+
+    h = header('3', '人机验证与访问控制', '不绕过 Cloudflare / Turnstile / X 登录验证', C.c6);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'SaveTwitter 人机验证', accent: C.c6, lines: ['返回 Cloudflare 挑战或 403 时不绕过', '打开受控 WebView（/en4），由用户手动完成 Turnstile', '验证通过后接管页面中允许下载的结果'] },
+      { title: '敏感内容处理', accent: C.c6, lines: ['应用自身不添加遮罩、模糊或确认弹窗', '对 X 弹出的内容警告只自动点击「显示」展开', '不绕过 X 的登录验证与访问控制'] },
+      { title: '内容筛选', accent: C.c6, lines: ['sensitive 仅用于本地筛选：全部 / 敏感 / 非敏感', '不修改 X 账号设置，不上传或外传筛选数据'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('本地下载与文件安全'); y += 22;
+
+    h = header('4', '下载与本地文件安全', '完整性校验 · 文件隔离 · 权限最小化', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '下载校验', accent: C.c4, lines: ['403 / 404 / 410 判定地址失效，不可重试', '5xx / 429 可重试；HTML 错误页与损坏文件拒绝', 'MP4 box 头完整性校验，分片文件按任务隔离'] },
+      { title: '文件与权限', accent: C.c4, lines: ['非法文件名清理，重名自动去重', 'FileProvider 仅暴露应用外部文件目录', '删除历史记录与删除本地文件为两个独立操作'] },
+      { title: '网络与后台限制', accent: C.c4, lines: ['移动网络下载受「允许移动网络下载」开关控制', 'WorkManager 前台任务（dataSync）适配 Android 12–17', '权限：INTERNET、ACCESS_NETWORK_STATE、POST_NOTIFICATIONS、FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、WAKE_LOCK'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '视频流解析流程': drawFlow,
+    '数据与接口': drawData,
+    '安全与权限': drawSecurity
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
