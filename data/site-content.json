@@ -970,6 +970,84 @@
       "cover": "assets/images/projects/x-enhance.webp",
       "architectureHtml": "assets/embeds/x-enhance-architecture.html",
       "quarkUrl": ""
+    },
+    {
+      "id": "capy-token-monitor",
+      "name": {
+        "zh": "Capy Token Monitor",
+        "en": "Capy Token Monitor"
+      },
+      "description": {
+        "zh": "实时监控 Capy 桌面端 Token 消耗与账号额度的 Windows 桌面工具，支持纯黑深色悬浮窗、极小透明小窗、中文万/亿单位与本地 SQLite 历史记录。",
+        "en": "实时监控 Capy 桌面端 Token 消耗与账号额度的 Windows 桌面工具，支持纯黑深色悬浮窗、极小透明小窗、中文万/亿单位与本地 SQLite 历史记录。"
+      },
+      "details": {
+        "zh": "Capy Token Monitor 是一个面向 Capy 桌面端的实时 Token 与额度监控工具。它直接复用本机 Capy 已登录的会话凭据，在内存中解密并换取短期令牌，调用 Capy 官方接口读取今日用量、线程事件与额度状态，不需要重新登录或填写 API Key，也不会伪造额度与 Token 数据。\n\n界面包含完整 Dashboard 与桌面悬浮窗：Dashboard 提供总览、消耗趋势、模型统计、账号额度、历史记录与设置；悬浮窗支持完整、紧凑、极小三种模式，极小模式为 184×72 半透明小窗，仅显示今日 Token 总消耗。深色模式采用纯黑高级风，浅色模式保持浅色玻璃风，Token 单位统一为中文万、亿、万亿。\n\n数据全部保存在本机 SQLite 数据库，日志自动脱敏，不保存 JWT、Cookie、密钥或 ciphertext。项目不修改 Capy 安装目录与 app.asar，不向 Capy 写入任何文件。",
+        "en": "Capy Token Monitor 是一个面向 Capy 桌面端的实时 Token 与额度监控工具。它直接复用本机 Capy 已登录的会话凭据，在内存中解密并换取短期令牌，调用 Capy 官方接口读取今日用量、线程事件与额度状态，不需要重新登录或填写 API Key，也不会伪造额度与 Token 数据。\n\n界面包含完整 Dashboard 与桌面悬浮窗：Dashboard 提供总览、消耗趋势、模型统计、账号额度、历史记录与设置；悬浮窗支持完整、紧凑、极小三种模式，极小模式为 184×72 半透明小窗，仅显示今日 Token 总消耗。深色模式采用纯黑高级风，浅色模式保持浅色玻璃风，Token 单位统一为中文万、亿、万亿。\n\n数据全部保存在本机 SQLite 数据库，日志自动脱敏，不保存 JWT、Cookie、密钥或 ciphertext。项目不修改 Capy 安装目录与 app.asar，不向 Capy 写入任何文件。"
+      },
+      "features": {
+        "zh": [
+          "实时读取 Capy 官方用量接口与线程事件，展示今日、本次会话与历史周期 Token 消耗",
+          "桌面悬浮窗支持完整、紧凑、极小三种模式，极小窗仅显示今日 Token 总消耗且可随意拖动",
+          "纯黑深色高级风界面与浅色玻璃风主题，Token 单位使用中文万、亿、万亿",
+          "Dashboard 顶栏与总览页提供「极小悬浮窗」一键入口，点击即可切换为半透明小窗",
+          "账号额度页如实展示真实接口结果，当前账号无额度上限时明确提示而不伪造数据",
+          "本地 SQLite 保存逐次请求 usage、额度快照、聚合缓存与线程游标，支持历史筛选与 CSV 导出",
+          "支持数据自动备份、恢复与备份保留策略，恢复前自动生成安全备份",
+          "复用 Capy 本机登录态，内存解密凭据，不保存 JWT、Cookie、密钥或 ciphertext",
+          "不修改 Capy 安装目录与 app.asar，不向 Capy 写入任何文件",
+          "主界面标注作者 ZombieMaster、官网与交流群信息"
+        ],
+        "en": [
+          "实时读取 Capy 官方用量接口与线程事件，展示今日、本次会话与历史周期 Token 消耗",
+          "桌面悬浮窗支持完整、紧凑、极小三种模式，极小窗仅显示今日 Token 总消耗且可随意拖动",
+          "纯黑深色高级风界面与浅色玻璃风主题，Token 单位使用中文万、亿、万亿",
+          "Dashboard 顶栏与总览页提供「极小悬浮窗」一键入口，点击即可切换为半透明小窗",
+          "账号额度页如实展示真实接口结果，当前账号无额度上限时明确提示而不伪造数据",
+          "本地 SQLite 保存逐次请求 usage、额度快照、聚合缓存与线程游标，支持历史筛选与 CSV 导出",
+          "支持数据自动备份、恢复与备份保留策略，恢复前自动生成安全备份",
+          "复用 Capy 本机登录态，内存解密凭据，不保存 JWT、Cookie、密钥或 ciphertext",
+          "不修改 Capy 安装目录与 app.asar，不向 Capy 写入任何文件",
+          "主界面标注作者 ZombieMaster、官网与交流群信息"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "V1.4：主界面顶栏与总览页新增「极小悬浮窗」一键入口，悬浮窗极小按钮改为带文字「极小」，极小窗改为半透明背景",
+          "V1.3：新增 184×72 极小悬浮窗模式，仅显示今日 Token 总消耗；新增 Dashboard 一键切换为悬浮窗；任务栏图标改为左上角同款品牌 Logo",
+          "V1.2：彻底移除 Capy 内部面板并还原真实 Capy；修复 125% 缩放下拖动窗口慢慢变大的问题；关闭深色与悬浮窗高开销模糊并降低轮询频率",
+          "V1.1：深色模式改为纯黑高级风；彻底移除鼠标穿透；Token 单位改为中文万、亿、万亿；修复悬浮窗拖动与始终置顶；主界面增加作者、官网与交流群署名",
+          "V1.0：完成 Dashboard、悬浮窗、本地 SQLite 历史库、真实 Capy 数据同步、备份恢复与 CSV 导出"
+        ],
+        "en": [
+          "V1.4：主界面顶栏与总览页新增「极小悬浮窗」一键入口，悬浮窗极小按钮改为带文字「极小」，极小窗改为半透明背景",
+          "V1.3：新增 184×72 极小悬浮窗模式，仅显示今日 Token 总消耗；新增 Dashboard 一键切换为悬浮窗；任务栏图标改为左上角同款品牌 Logo",
+          "V1.2：彻底移除 Capy 内部面板并还原真实 Capy；修复 125% 缩放下拖动窗口慢慢变大的问题；关闭深色与悬浮窗高开销模糊并降低轮询频率",
+          "V1.1：深色模式改为纯黑高级风；彻底移除鼠标穿透；Token 单位改为中文万、亿、万亿；修复悬浮窗拖动与始终置顶；主界面增加作者、官网与交流群署名",
+          "V1.0：完成 Dashboard、悬浮窗、本地 SQLite 历史库、真实 Capy 数据同步、备份恢复与 CSV 导出"
+        ]
+      },
+      "type": "app",
+      "status": {
+        "zh": "已完成",
+        "en": "已完成"
+      },
+      "tags": [
+        "Electron",
+        "React",
+        "TypeScript",
+        "Node.js",
+        "SQLite",
+        "Windows"
+      ],
+      "featured": false,
+      "href": "https://zombiemaster666.github.io/void-studio/",
+      "repository": "",
+      "downloadUrl": "assets/downloads/capy-token-monitor/capy-token-monitor-project.zip",
+      "linkLabel": "下载项目 ↗",
+      "cover": "assets/images/projects/capy-token-monitor.webp",
+      "architectureHtml": "assets/embeds/capy-token-monitor-architecture.html",
+      "quarkUrl": ""
     }
   ],
   "plugins": [

@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capy Token Monitor 系统架构图</title>
+<style>
+:root {
+  --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+  --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+  --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+  --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+  --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+    --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+    --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+    --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+  }
+}
+* { box-sizing: border-box; }
+html, body { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+.wrap { max-width: 860px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 20px; }
+.sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+.tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button:hover { color: var(--text); background: var(--grid); }
+.tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.diagram { background: var(--surface); }
+.foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Capy Token Monitor 系统架构图</h1>
+  <p class="sub">版本 V1.4 · 作者 ZombieMaster · Electron 45 + React 19 + Vite 8 + TypeScript + Node.js + SQLite</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="数据同步流程" aria-selected="false">数据同步流程</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="Capy Token Monitor 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图根据 Capy Token Monitor V1.4 实际实现整理，覆盖渲染层、预加载 IPC、主进程、本地 HTTP 服务、核心服务、SQLite 存储与 Capy 外部接口；不包含任何 JWT、Cookie、密钥或 ciphertext。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '渲染层 Renderer', 'React 19 + Vite 8 + TypeScript · Dashboard 与悬浮窗两个入口', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'Dashboard 页面', accent: C.c1, lines: ['总览 / 趋势 / 模型 / 额度 / 历史 / 设置', '周期切换、作者署名、极小悬浮窗入口'] },
+      { title: '悬浮窗三模式', accent: C.c1, lines: ['完整 400 高 / 紧凑 280 高', '极小 184×72，仅今日 Token 总消耗'] },
+      { title: '主题与单位', accent: C.c1, lines: ['纯黑深色 #000000 + 浅色主题', '中文万 / 亿 / 万亿；Token/分钟'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('window.tokenMonitor（contextBridge） / fetch /api/*'); y += 22;
+
+    h = header('2', '预加载与 IPC', 'preload.cjs 暴露受限 API · 事件 state:update / settings:update / navigate', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '窗口控制', accent: C.c2, lines: ['openDashboard / switchToFloating', 'switchToMini / hideFloating / showFloating'] },
+      { title: '悬浮窗控制', accent: C.c2, lines: ['startDrag / endDrag / toggleCompact', 'toggleMini / setMiniMode / setAlwaysOnTop'] },
+      { title: '数据与设置', accent: C.c2, lines: ['getSettings / setSetting / setSettings', 'refreshNow / backupNow / restoreBackup'] },
+      { title: '应用与事件', accent: C.c2, lines: ['getAppInfo / openExternal / quitApp', 'onState / onSettings / onNavigate'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('ipcMain.handle(...) / webContents.send(...)'); y += 22;
+
+    h = header('3', '主进程 Main Process', 'Electron 45 · 单实例锁 · 托盘 / 全局快捷键 / 协议唤起', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '窗口管理', accent: C.c3, lines: ['Dashboard BrowserWindow + 品牌图标', '悬浮窗透明无边框、始终置顶 normal'] },
+      { title: '自定义拖动', accent: C.c3, lines: ['读取 screen.getCursorScreenPoint', '固定尺寸 setBounds + 4 DIP 尺寸归一化'] },
+      { title: '托盘与快捷键', accent: C.c3, lines: ['Ctrl+Alt+M 显示 / 隐藏悬浮窗', 'Ctrl+Alt+D 打开统计面板'] },
+      { title: '自动备份与设置', accent: C.c3, lines: ['每 30 分钟检查，按间隔 VACUUM INTO', 'settingsStore 读写与默认值校验'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('createLocalServer({ rendererDir, apiHandler })'); y += 22;
+
+    h = header('4', '本地 HTTP 服务', '仅监听 127.0.0.1:17321–17330 · 自动选端口 · CORS 仅本地与 capy://app', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '静态资源', accent: C.c4, lines: ['out/renderer 的 Dashboard 与悬浮窗', '静态文件路径穿越校验'] },
+      { title: '查询接口', accent: C.c4, lines: ['/api/state /overview /trends /models', '/api/quota /history /export.csv'] },
+      { title: '写入与集成', accent: C.c4, lines: ['/api/settings /sync /backup /backups', 'POST 需要 X-Token-Monitor: 1'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('StatsService / SyncService / BackupService 调用'); y += 22;
+
+    h = header('5', '核心服务', 'Node.js 内置 node:sqlite · 状态机 idle / syncing / ok / offline / auth_expired / error', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'CapyAuth + CapyApi', accent: C.c5, lines: ['读取 %APPDATA%\\Capy 登录态', 'DPAPI + OSCrypt v10 内存解密，Clerk 换 JWT'] },
+      { title: 'SyncService', accent: C.c5, lines: ['快速同步 + 后台线程事件队列', '当前线程优先；before / after 游标；离线回退'] },
+      { title: 'StatsService', accent: C.c5, lines: ['官方 breakdown / series 优先', '失败回退本地；模型 / 趋势 / 速率 / CSV'] },
+      { title: 'BackupService', accent: C.c5, lines: ['VACUUM INTO 一致性快照', '恢复前 pre-restore 安全备份'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('SQLite WAL · busy_timeout=5000'); y += 22;
+
+    h = header('6', '本地存储与外部边界', '数据只保存在本机 · 不保存 JWT / Cookie / 密钥 / ciphertext', C.c6);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'SQLite', accent: C.c6, lines: ['account_profiles / token_usage_records', 'quota_snapshots / usage_aggregates / threads_cache'] },
+      { title: '本地文件', accent: C.c6, lines: ['%APPDATA%\\Capy Token Monitor\\data', 'backups / logs（日志自动脱敏）'] },
+      { title: '外部接口', accent: C.c6, lines: ['api.capy.ai billing / jams / events', 'Capy 仅只读凭据与窗口标题'] },
+      { title: '安全边界', accent: C.c6, lines: ['不修改 Capy 安装目录 / app.asar', '不写入 Capy 文件；无远程遥测'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '启动与账号识别', '双击 启动.bat → Electron 主进程初始化', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '启动器', accent: C.c1, lines: ['检查 out\\main\\main.cjs 等构建产物', '缺少 out 时自动执行 npm run build'] },
+      { title: '初始化', accent: C.c1, lines: ['读取设置与 SQLite 数据库', '启动本地 HTTP 服务与托盘'] },
+      { title: '账号识别', accent: C.c1, lines: ['CapyAuth 读取 Capy 登录态', 'accountId = orgId:userId，账号间数据隔离'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('初始化完成，开始同步'); y += 22;
+
+    h = header('2', '快速同步 syncFull', '并行请求，首屏先出官方汇总与额度', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '线程列表', accent: C.c2, lines: ['拉取线程与最近 jams', 'PowerShell 读取 Capy 窗口标题匹配当前对话'] },
+      { title: '今日聚合', accent: C.c2, lines: ['GET billing/usage/breakdown', 'GET billing/usage 获取今日计费 credits'] },
+      { title: '账号额度', accent: C.c2, lines: ['GET billing 与 usage', '写入额度快照；无额度上限时标记 unsupported'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('写入缓存与额度快照'); y += 22;
+
+    h = header('3', '后台事件队列', '当前活动线程优先，串行同步逐次请求 usage', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '首次与翻页', accent: C.c3, lines: ['events 首次 limit=500', 'cursor 非空时用 before 向历史翻页'] },
+      { title: '增量同步', accent: C.c3, lines: ['after=最新事件 id 拉取新增事件', '仅取 kind=assistant 且含 payload.usage'] },
+      { title: '去重入库', accent: C.c3, lines: ['UNIQUE(account_id, request_id)', 'inserted / updated / unchanged 状态'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('StatsService 聚合统计'); y += 22;
+
+    h = header('4', '统计与推送', '官方聚合优先，接口失败回退本地缓存 / 事件', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '统计服务', accent: C.c4, lines: ['总览 / 趋势 / 模型 / 额度 / 历史', '今日按本地时区 00:00 计算'] },
+      { title: '速率与趋势', accent: C.c4, lines: ['近 5 分钟 Token/分钟 + 今日均速', '20 分钟 sparkline；官方 series 分桶'] },
+      { title: '状态推送', accent: C.c4, lines: ['pushState → state:update', 'settings:update 即时更新主题与模式'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('Renderer 渲染界面'); y += 22;
+
+    h = header('5', '界面与异常分支', '悬浮窗与 Dashboard 兜底轮询 10 秒，同步推送仍实时', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '正常显示', accent: C.c5, lines: ['中文万 / 亿 / 万亿单位', '悬浮窗完整 / 紧凑 / 极小三种模式'] },
+      { title: '额度不可得', accent: C.c5, lines: ['明确显示「服务商未提供额度上限」', '不伪造额度、剩余额度或重置时间'] },
+      { title: '异常分支', accent: C.c5, lines: ['offline：保留上次有效数据并提示', 'auth_expired：提示在 Capy 重新登录'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', 'SQLite 数据表', 'node:sqlite DatabaseSync · WAL · schema_migrations', C.c1);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'account_profiles', accent: C.c1, lines: ['account_id 主键；user_id / org_id', 'display_name / email / quota_type'] },
+      { title: 'token_usage_records', accent: C.c1, lines: ['UNIQUE(account_id, request_id)', 'input / output / cache / reasoning / total'] },
+      { title: 'quota_snapshots', accent: C.c1, lines: ['每次额度同步保存快照', 'status / used_percentage / reset_time'] },
+      { title: 'usage_aggregates', accent: C.c1, lines: ['官方接口缓存', 'period_key / source / payload_json'] },
+      { title: 'threads_cache', accent: C.c1, lines: ['线程标题与事件游标', 'events_cursor / events_complete'] },
+      { title: 'monitor_settings / sync_state', accent: C.c1, lines: ['设置键值与默认值校验', 'activeThreadId 等每账号状态'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('StatsService 查询与聚合'); y += 22;
+
+    h = header('2', '本地 HTTP API', '127.0.0.1:17321–17330 · GET 查询 / POST 写入', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '状态与概览', accent: C.c2, lines: ['/api/state /api/overview', '/api/trends /api/models'] },
+      { title: '额度与历史', accent: C.c2, lines: ['/api/quota /api/history', '/api/export.csv（UTF-8 BOM）'] },
+      { title: '设置与同步', accent: C.c2, lines: ['/api/settings /api/sync', 'POST 需 X-Token-Monitor: 1'] },
+      { title: '备份与信息', accent: C.c2, lines: ['/api/backup /api/backups /restore', '/api/accounts /api/app-info'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('IPC 通道（preload 白名单）'); y += 22;
+
+    h = header('3', 'IPC 与事件', 'contextBridge 暴露 window.tokenMonitor', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '窗口切换', accent: C.c3, lines: ['window:open-dashboard', 'window:switch-to-floating / switch-to-mini'] },
+      { title: '悬浮窗控制', accent: C.c3, lines: ['floating:hide / show / drag-start / drag-end', 'toggle-compact / toggle-mini / set-mini / set-always-on-top'] },
+      { title: '设置与同步', accent: C.c3, lines: ['settings:get / set / set-many', 'sync:now / backup:now / list / restore / open-folder'] },
+      { title: '事件推送', accent: C.c3, lines: ['state:update / settings:update', 'navigate（Dashboard 页面切换）'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('外部 Capy 接口（只读凭据 + 官方 API）'); y += 22;
+
+    h = header('4', 'Capy 外部接口与凭据', '只读 %APPDATA%\\Capy；不修改 Capy 安装目录 / app.asar', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '凭据读取', accent: C.c4, lines: ['session-credential.json + device-credentials.json', 'state.json；DPAPI + OSCrypt v10 内存解密'] },
+      { title: 'Clerk 换票', accent: C.c4, lines: ['POST /v1/client/sessions/:sessionId/tokens', '换取约 60 秒有效 session JWT'] },
+      { title: '官方用量', accent: C.c4, lines: ['GET /app/orgs/:orgId/billing/usage/breakdown', 'GET billing/usage 与 usage/series'] },
+      { title: '线程与事件', accent: C.c4, lines: ['GET /app/orgs/:orgId/jams/:jamId/events', 'GET usage-summary；仅取 payload.usage'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '数据同步流程': drawFlow,
+    '数据与接口': drawData
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
