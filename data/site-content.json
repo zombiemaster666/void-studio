@@ -357,136 +357,170 @@
     {
       "id": "campus-auto-login",
       "name": {
-        "zh": "Campus Auto Login 校园网自动认证",
-        "en": "Campus Auto Login 校园网自动认证"
+        "zh": "校园网自动认证",
+        "en": "校园网自动认证"
       },
       "description": {
-        "zh": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。",
-        "en": "针对锐捷 ePortal 的校园网自动登录，开机与掉线后无需手动认证。"
+        "zh": "面向 Windows 10/11 的锐捷 ePortal 校园网自动认证工具：开机、登录、休眠唤醒、电源故障排查与每 15 分钟自动巡检，未认证时自动获取门户参数并登录，附带本地面板查看状态。",
+        "en": "面向 Windows 10/11 的锐捷 ePortal 校园网自动认证工具：开机、登录、休眠唤醒、电源故障排查与每 15 分钟自动巡检，未认证时自动获取门户参数并登录，附带本地面板查看状态。"
       },
       "details": {
-        "zh": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。",
-        "en": "针对锐捷 ePortal 认证页的自动登录脚本。开机、用户登录、以及每 15 分钟各触发一次：先访问普通站点并检查返回正文长度，判断是否真的能上网——很多校园网关会对系统自带的探测域名直接放行，只看状态码会误判，所以这里看的是实际内容。未认证时从门户的跳转地址里截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），再以双重 URL 编码 POST 到 ePortal 的登录接口，读取返回的 JSON 判断结果。已在线时直接退出，不做任何操作；登录失败会记录原因，遇到参数类错误自动重试。只用 Windows 自带的 PowerShell，无第三方依赖，不写注册表、不装服务。仅支持锐捷 ePortal，其他认证系统（Dr.COM、深澜、H3C）接口不同，不适用。"
+        "zh": "校园网自动认证是 V1.4 项目中的校园网模块，针对锐捷 ePortal 认证页。计划任务 CampusAutoLogin 包含 5 个触发器——休眠唤醒（Kernel-Power 107/507）、电源故障排查（Power-Troubleshooter 1）、用户登录、开机、每 15 分钟兜底，延迟 20/30 秒，以普通权限运行，超时 5 分钟。campus-login.vbs 隐藏启动 campus-login.ps1，脚本使用单实例互斥锁 CampusAutoLogin-Mutex，避免手动运行与计划任务重叠。\n\n在线检测：campus-login.ps1 读取本地 campus-auth.json 后访问 checkUrl（默认百度），关闭自动跳转，超时 8 秒。3xx 且带 Location 视为未认证并记录门户地址；200 且正文含 eportal / InterFace.do 视为未认证；200 且正文长度大于 500 或返回 204 视为已在线；其他情况视为未认证。已在线且未加 -Force 时记录日志并退出 0；-Force 且拿不到门户参数时跳过，不空参数提交。\n\n登录提交：从门户跳转地址的 ? 后截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），对 userId、password、service、queryString 做双重 URL 编码，POST 到 portalRoot + InterFace.do?method=login，字段包含 userId、password、service、queryString、operatorPwd、operatorUserId、validcode、passwordEncrypt=false；Referer 指向门户地址，超时 15 秒。解析 JSON：result=success 退出 0；fail 且提示已在线退出 0；参数类错误、非 JSON 响应或请求异常等待 8 秒重试，默认最多 4 次；其他失败退出 3；重试次数用尽退出 4。\n\n配置、日志与面板：campus-auth.json 保存账号、密码、portalRoot、checkUrl；缺少账号密码或仍是模板内容退出 2，配置文件不存在退出 1，日志写入 campus-login.log。V1.4 套件附带只监听 127.0.0.1:18765 的玻璃风格面板，GET /api/status 返回任务状态、后台实例、最近运行、结果代码与最近 8 行日志；静态文件白名单，/campus-auth.json 返回 404。\n\n安装与旧版迁移：启动向导自动匹配旧版校园网任务（任务名 campus.*login 或动作路径 campus-login.vbs/ps1，排除当前版本目录），定位旧版 campus-auth.json（旧任务目录、00-配置与数据、上级目录、.dsh-qqbot 兜底、递归搜索）与旧日志中的 /eportal/ 地址，并自动探测 ePortal 地址（旧版配置/日志、普通站点跳转、默认网关探测、旧门户主机），支持自动导入旧配置与一键清理旧任务。下载包为 V1.4 完整项目源码，安装向导可选择只安装校园网模块或全部安装。\n\n项目主页署名：作者 ZombieMaster，官网 https://zombiemaster666.github.io/void-studio/，交流群 1047736584。面板「关于本项目」区域、终端横幅与 README 均已展示以上信息。",
+        "en": "校园网自动认证是 V1.4 项目中的校园网模块，针对锐捷 ePortal 认证页。计划任务 CampusAutoLogin 包含 5 个触发器——休眠唤醒（Kernel-Power 107/507）、电源故障排查（Power-Troubleshooter 1）、用户登录、开机、每 15 分钟兜底，延迟 20/30 秒，以普通权限运行，超时 5 分钟。campus-login.vbs 隐藏启动 campus-login.ps1，脚本使用单实例互斥锁 CampusAutoLogin-Mutex，避免手动运行与计划任务重叠。\n\n在线检测：campus-login.ps1 读取本地 campus-auth.json 后访问 checkUrl（默认百度），关闭自动跳转，超时 8 秒。3xx 且带 Location 视为未认证并记录门户地址；200 且正文含 eportal / InterFace.do 视为未认证；200 且正文长度大于 500 或返回 204 视为已在线；其他情况视为未认证。已在线且未加 -Force 时记录日志并退出 0；-Force 且拿不到门户参数时跳过，不空参数提交。\n\n登录提交：从门户跳转地址的 ? 后截取本次会话的 queryString（含 wlanuserip、wlanacname 等参数），对 userId、password、service、queryString 做双重 URL 编码，POST 到 portalRoot + InterFace.do?method=login，字段包含 userId、password、service、queryString、operatorPwd、operatorUserId、validcode、passwordEncrypt=false；Referer 指向门户地址，超时 15 秒。解析 JSON：result=success 退出 0；fail 且提示已在线退出 0；参数类错误、非 JSON 响应或请求异常等待 8 秒重试，默认最多 4 次；其他失败退出 3；重试次数用尽退出 4。\n\n配置、日志与面板：campus-auth.json 保存账号、密码、portalRoot、checkUrl；缺少账号密码或仍是模板内容退出 2，配置文件不存在退出 1，日志写入 campus-login.log。V1.4 套件附带只监听 127.0.0.1:18765 的玻璃风格面板，GET /api/status 返回任务状态、后台实例、最近运行、结果代码与最近 8 行日志；静态文件白名单，/campus-auth.json 返回 404。\n\n安装与旧版迁移：启动向导自动匹配旧版校园网任务（任务名 campus.*login 或动作路径 campus-login.vbs/ps1，排除当前版本目录），定位旧版 campus-auth.json（旧任务目录、00-配置与数据、上级目录、.dsh-qqbot 兜底、递归搜索）与旧日志中的 /eportal/ 地址，并自动探测 ePortal 地址（旧版配置/日志、普通站点跳转、默认网关探测、旧门户主机），支持自动导入旧配置与一键清理旧任务。下载包为 V1.4 完整项目源码，安装向导可选择只安装校园网模块或全部安装。\n\n项目主页署名：作者 ZombieMaster，官网 https://zombiemaster666.github.io/void-studio/，交流群 1047736584。面板「关于本项目」区域、终端横幅与 README 均已展示以上信息。"
       },
       "features": {
         "zh": [
-          "开机、登录、每 15 分钟自动巡检",
-          "检查返回正文长度，避免门户探测域名放行造成误判",
-          "自动截取门户跳转里的 queryString 会话参数",
-          "参数双重 URL 编码，兼容 ePortal 的接口要求",
-          "已在线时直接退出，不做多余请求",
-          "失败分级处理，参数错误自动重试",
-          "静默运行，不闪窗、不写注册表、不装服务",
-          "账号只存本地配置文件，不外传"
+          "5 个校园网触发器：开机、登录、休眠唤醒、电源故障排查、每 15 分钟兜底",
+          "真实在线判断：访问普通站点并检查正文长度，避免探测域名 204 放行造成误判",
+          "自动截取门户跳转中的 queryString（wlanuserip、wlanacname 等）",
+          "双重 URL 编码：兼容 ePortal 对 queryString 与特殊字符密码的解析要求",
+          "已在线时直接退出；-Force 且无门户参数时跳过，不空参数提交",
+          "登录失败分级处理：参数类错误、非 JSON 响应与请求异常自动重试",
+          "默认最多重试 4 次、间隔 8 秒，退出码 0/1/2/3/4 带明确含义",
+          "单实例互斥锁 CampusAutoLogin-Mutex，避免手动运行与计划任务重叠",
+          "配置与日志本地保存：campus-auth.json、campus-login.log，不上传第三方",
+          "本地面板：127.0.0.1:18765 展示任务状态、最近运行、结果代码与日志",
+          "旧版任务与配置自动识别，自动探测 ePortal 地址并导入账号",
+          "纯 PowerShell 5.1 + VBScript + 计划任务，无第三方依赖、不写注册表"
         ],
         "en": [
-          "开机、登录、每 15 分钟自动巡检",
-          "检查返回正文长度，避免门户探测域名放行造成误判",
-          "自动截取门户跳转里的 queryString 会话参数",
-          "参数双重 URL 编码，兼容 ePortal 的接口要求",
-          "已在线时直接退出，不做多余请求",
-          "失败分级处理，参数错误自动重试",
-          "静默运行，不闪窗、不写注册表、不装服务",
-          "账号只存本地配置文件，不外传"
+          "5 个校园网触发器：开机、登录、休眠唤醒、电源故障排查、每 15 分钟兜底",
+          "真实在线判断：访问普通站点并检查正文长度，避免探测域名 204 放行造成误判",
+          "自动截取门户跳转中的 queryString（wlanuserip、wlanacname 等）",
+          "双重 URL 编码：兼容 ePortal 对 queryString 与特殊字符密码的解析要求",
+          "已在线时直接退出；-Force 且无门户参数时跳过，不空参数提交",
+          "登录失败分级处理：参数类错误、非 JSON 响应与请求异常自动重试",
+          "默认最多重试 4 次、间隔 8 秒，退出码 0/1/2/3/4 带明确含义",
+          "单实例互斥锁 CampusAutoLogin-Mutex，避免手动运行与计划任务重叠",
+          "配置与日志本地保存：campus-auth.json、campus-login.log，不上传第三方",
+          "本地面板：127.0.0.1:18765 展示任务状态、最近运行、结果代码与日志",
+          "旧版任务与配置自动识别，自动探测 ePortal 地址并导入账号",
+          "纯 PowerShell 5.1 + VBScript + 计划任务，无第三方依赖、不写注册表"
+        ]
+      },
+      "updates": {
+        "zh": [
+          "V1.4：面板新增「关于本项目」署名区域，终端横幅与 README 同步展示作者、官网与交流群",
+          "V1.3：旧版任务自动匹配范围扩大，新增一键删除旧任务入口",
+          "V1.2：面板背景存储迁移到 CampusAutoLoginLocal，并兼容读取旧 GlassDeskLocal 背景",
+          "V1.1：新增旧版配置导入与 ePortal 地址自动探测，支持从旧日志提取门户地址",
+          "V1.0：恢复校园网 5 个触发器与 20/30 秒延迟，权限改为普通用户，增加单实例锁与重试修复",
+          "V1.0：修复桥接启动、面板端口 18765、静态文件白名单与面板状态展示"
+        ],
+        "en": [
+          "V1.4：面板新增「关于本项目」署名区域，终端横幅与 README 同步展示作者、官网与交流群",
+          "V1.3：旧版任务自动匹配范围扩大，新增一键删除旧任务入口",
+          "V1.2：面板背景存储迁移到 CampusAutoLoginLocal，并兼容读取旧 GlassDeskLocal 背景",
+          "V1.1：新增旧版配置导入与 ePortal 地址自动探测，支持从旧日志提取门户地址",
+          "V1.0：恢复校园网 5 个触发器与 20/30 秒延迟，权限改为普通用户，增加单实例锁与重试修复",
+          "V1.0：修复桥接启动、面板端口 18765、静态文件白名单与面板状态展示"
         ]
       },
       "type": "app",
       "status": {
-        "zh": "可用",
-        "en": "可用"
+        "zh": "已完成",
+        "en": "已完成"
       },
       "tags": [
         "PowerShell",
         "Windows",
-        "Networking",
-        "Automation"
+        "锐捷 ePortal",
+        "校园网认证",
+        "VBScript",
+        "本地面板"
       ],
       "featured": false,
       "href": "",
       "repository": "",
-      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
-      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5",
-      "linkLabel": "DOWNLOAD ↗",
-      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
-      "updates": {
-        "zh": [],
-        "en": []
-      },
-      "architectureHtml": ""
+      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project-2.zip",
+      "linkLabel": "下载项目 ↗",
+      "cover": "assets/images/projects/campus-auto-login.webp",
+      "architectureHtml": "assets/embeds/campus-auto-login-architecture.html",
+      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5"
     },
     {
       "id": "hotspot-guard",
       "name": {
-        "zh": "hotspot-guard 热点守护",
-        "en": "hotspot-guard 热点守护"
+        "zh": "热点守护",
+        "en": "热点守护"
       },
       "description": {
-        "zh": "让 Windows 移动热点保持开启，同时把无线网卡的接口度量调高，确保笔记本插着网线时默认路由永远走有线。",
-        "en": "让 Windows 移动热点保持开启，同时把无线网卡的接口度量调高，确保笔记本插着网线时默认路由永远走有线。"
+        "zh": "面向 Windows 10/11 的移动热点保活与有线优先路由工具：每 20 秒检查热点并通过 WinRT 官方接口自动拉起，无线接口度量 9000、有线 10，确保插网线时默认路由优先走有线。",
+        "en": "面向 Windows 10/11 的移动热点保活与有线优先路由工具：每 20 秒检查热点并通过 WinRT 官方接口自动拉起，无线接口度量 9000、有线 10，确保插网线时默认路由优先走有线。"
       },
       "details": {
-        "zh": "Hotspot Guard 解决两个经常同时出现的问题：Windows 移动热点会自己关闭，以及笔记本插着网线却走了无线。\n热点方面，它每 20 秒检查一次状态，只要不是 On 就调用系统的 WinRT 接口重新开启——走的是设置界面同一个 API，而不是模拟点击，所以稳定且不受窗口焦点影响。\n路由方面，它把无线网卡的接口度量调到 9000、有线压到 10。Windows 选择默认路由时先比路由度量、再比接口度量，两者都是越小越优先，因此只要插着网线就必然走有线；网线拔掉后无线会自动接替，不会出现\"完全没有网络\"的空窗。这对绑定有线 IP 的校园网认证尤其关键——那类环境里无线抢走默认路由会导致\"连着网线却上不了网\"。\n由于 Windows 更新或网卡驱动有时会重置网络配置，脚本还会每 10 分钟复查一次度量，发现被改回去就重新设置。网卡名称不写死：无线按 802.11 类型识别，有线按\"非无线、非蓝牙、非虚拟、且拥有默认网关\"的物理网卡识别，也能在配置文件里手动指定。\n它只动接口度和热点开关，不删除路由、不修改 DNS、不碰代理设置，所以不会把网络搞坏。",
-        "en": "Hotspot Guard 解决两个经常同时出现的问题：Windows 移动热点会自己关闭，以及笔记本插着网线却走了无线。\n热点方面，它每 20 秒检查一次状态，只要不是 On 就调用系统的 WinRT 接口重新开启——走的是设置界面同一个 API，而不是模拟点击，所以稳定且不受窗口焦点影响。\n路由方面，它把无线网卡的接口度量调到 9000、有线压到 10。Windows 选择默认路由时先比路由度量、再比接口度量，两者都是越小越优先，因此只要插着网线就必然走有线；网线拔掉后无线会自动接替，不会出现\"完全没有网络\"的空窗。这对绑定有线 IP 的校园网认证尤其关键——那类环境里无线抢走默认路由会导致\"连着网线却上不了网\"。\n由于 Windows 更新或网卡驱动有时会重置网络配置，脚本还会每 10 分钟复查一次度量，发现被改回去就重新设置。网卡名称不写死：无线按 802.11 类型识别，有线按\"非无线、非蓝牙、非虚拟、且拥有默认网关\"的物理网卡识别，也能在配置文件里手动指定。\n它只动接口度和热点开关，不删除路由、不修改 DNS、不碰代理设置，所以不会把网络搞坏。"
+        "zh": "热点守护是 V1.4 项目中的移动热点与路由优先级模块。计划任务 HotspotGuard 包含登录、开机、每 15 分钟 3 个触发器，以最高权限运行且无超时；hotspot-guard.vbs 隐藏启动 hotspot-guard.ps1 -Watchdog，脚本使用单实例互斥锁 HotspotGuard-Mutex，避免常驻循环重复堆积。\n\n网卡识别与路由优先级：自动识别物理无线网卡（PhysicalMediaType 含 802.11 或名称含 WLAN / Wi-Fi，排除 Microsoft Wi-Fi Direct Virtual Adapter、虚拟网卡、蓝牙与隧道）与物理有线网卡（排除无线、蓝牙、虚拟、隧道，优先有 IPv4 默认网关且状态为 Up 的网卡），也可在 hotspot-config.json 中指定 wlanAlias / ethAlias。无线接口度量设为 9000，有线接口在当前度量大于 100 时设为 10；Windows 先比路由度量再比接口度量，因此插网线时默认路由优先走有线，拔网线自动回到无线。每 10 分钟复查一次，防止系统或驱动改回；无线网卡被禁用时尝试用 netsh 启用后重试。\n\n热点保活：每 20 秒通过 WinRT NetworkInformation.GetInternetConnectionProfile() 与 NetworkOperatorTetheringManager 检查热点状态；状态为 On 或正在切换时不处理，Off 时调用 StartTetheringAsync() 自动开启；遇到 WiFiDeviceOff 会重新设置无线度量。没有 Internet 连接配置时 5 分钟内最多记录一次日志；WinRT 加载失败时只守护接口度量。脚本只调整接口度量和热点开关，不删除路由、不改 DNS、不碰代理设置。\n\n配置、日志与面板：hotspot-config.json 可配置 wlanAlias、ethAlias、wlanMetric、ethMetric、ethMetricThreshold、intervalSeconds、metricRecheckMinutes、enableHotspot；日志写入 hotspot.log。V1.4 套件附带只监听 127.0.0.1:18765 的玻璃风格面板，GET /api/status 返回任务状态、后台实例、最近运行、结果代码与最近 8 行日志；静态文件白名单，/campus-auth.json 返回 404。卸载向导可选将网卡接口度量恢复为自动。\n\n安装与旧版迁移：启动向导自动匹配旧版热点任务（任务名 hotspot.*guard 或动作路径 hotspot-guard.vbs/ps1，排除当前版本目录），支持自动清理旧任务、一键删除旧任务与单独移除旧版任务。下载包为 V1.4 完整项目源码，安装向导可选择只安装热点守护模块或全部安装。\n\n项目主页署名：作者 ZombieMaster，官网 https://zombiemaster666.github.io/void-studio/，交流群 1047736584。面板「关于本项目」区域、终端横幅与 README 均已展示以上信息。",
+        "en": "热点守护是 V1.4 项目中的移动热点与路由优先级模块。计划任务 HotspotGuard 包含登录、开机、每 15 分钟 3 个触发器，以最高权限运行且无超时；hotspot-guard.vbs 隐藏启动 hotspot-guard.ps1 -Watchdog，脚本使用单实例互斥锁 HotspotGuard-Mutex，避免常驻循环重复堆积。\n\n网卡识别与路由优先级：自动识别物理无线网卡（PhysicalMediaType 含 802.11 或名称含 WLAN / Wi-Fi，排除 Microsoft Wi-Fi Direct Virtual Adapter、虚拟网卡、蓝牙与隧道）与物理有线网卡（排除无线、蓝牙、虚拟、隧道，优先有 IPv4 默认网关且状态为 Up 的网卡），也可在 hotspot-config.json 中指定 wlanAlias / ethAlias。无线接口度量设为 9000，有线接口在当前度量大于 100 时设为 10；Windows 先比路由度量再比接口度量，因此插网线时默认路由优先走有线，拔网线自动回到无线。每 10 分钟复查一次，防止系统或驱动改回；无线网卡被禁用时尝试用 netsh 启用后重试。\n\n热点保活：每 20 秒通过 WinRT NetworkInformation.GetInternetConnectionProfile() 与 NetworkOperatorTetheringManager 检查热点状态；状态为 On 或正在切换时不处理，Off 时调用 StartTetheringAsync() 自动开启；遇到 WiFiDeviceOff 会重新设置无线度量。没有 Internet 连接配置时 5 分钟内最多记录一次日志；WinRT 加载失败时只守护接口度量。脚本只调整接口度量和热点开关，不删除路由、不改 DNS、不碰代理设置。\n\n配置、日志与面板：hotspot-config.json 可配置 wlanAlias、ethAlias、wlanMetric、ethMetric、ethMetricThreshold、intervalSeconds、metricRecheckMinutes、enableHotspot；日志写入 hotspot.log。V1.4 套件附带只监听 127.0.0.1:18765 的玻璃风格面板，GET /api/status 返回任务状态、后台实例、最近运行、结果代码与最近 8 行日志；静态文件白名单，/campus-auth.json 返回 404。卸载向导可选将网卡接口度量恢复为自动。\n\n安装与旧版迁移：启动向导自动匹配旧版热点任务（任务名 hotspot.*guard 或动作路径 hotspot-guard.vbs/ps1，排除当前版本目录），支持自动清理旧任务、一键删除旧任务与单独移除旧版任务。下载包为 V1.4 完整项目源码，安装向导可选择只安装热点守护模块或全部安装。\n\n项目主页署名：作者 ZombieMaster，官网 https://zombiemaster666.github.io/void-studio/，交流群 1047736584。面板「关于本项目」区域、终端横幅与 README 均已展示以上信息。"
       },
       "features": {
         "zh": [
-          "1. 每 20 秒检查一次热点状态，关闭后自动重新开启",
-          "2. 通过 WinRT 官方接口开关热点，不模拟点击，稳定可靠",
-          "3. 无线网卡度量设为 9000、有线设为 10，默认路由始终优先有线",
-          "4. 每 10 分钟复查接口度量，被 Windows 或驱动改回来自动重设",
-          "5. 网卡按类型自动识别（802.11 判无线，非蓝牙非虚拟且有网关的有线判有线），也可手动指定",
-          "6. 无线网卡被系统禁用时，尝试自动重新启用",
-          "7. 单实例锁，避免定时任务重复拉起导致常驻进程堆积",
-          "8. 静默运行，不闪控制台窗口",
-          "9. 只调接口度量与热点开关，不删路由、不改 DNS、不碰代理设置",
-          "10. 提供 -Status 只读检查，可先看清网卡、路由和热点状态再动手"
+          "每 20 秒检查一次移动热点，关闭后自动拉起",
+          "通过 WinRT NetworkOperatorTetheringManager 官方接口开启热点，不模拟点击",
+          "有线优先路由：无线接口度量设为 9000、有线设为 10",
+          "有线接口仅在当前度量大于 100 时设为 10，避免覆盖手动优化",
+          "每 10 分钟复查接口度量，被系统或驱动改回自动重设",
+          "自动识别物理无线与有线网卡，排除 Wi-Fi Direct、虚拟网卡、蓝牙与隧道",
+          "无线网卡被禁用时尝试用 netsh 启用后重试",
+          "单实例互斥锁 HotspotGuard-Mutex，避免常驻循环重复堆积",
+          "WinRT 加载失败时只守护接口度量；无 Internet 配置时日志限频",
+          "只调整接口度量与热点开关，不删除路由、不改 DNS、不碰代理设置",
+          "本地面板：127.0.0.1:18765 展示任务状态、最近运行、结果代码与日志",
+          "卸载向导可选将网卡接口度量恢复为自动；旧版任务自动匹配与清理"
         ],
         "en": [
-          "1. 每 20 秒检查一次热点状态，关闭后自动重新开启",
-          "2. 通过 WinRT 官方接口开关热点，不模拟点击，稳定可靠",
-          "3. 无线网卡度量设为 9000、有线设为 10，默认路由始终优先有线",
-          "4. 每 10 分钟复查接口度量，被 Windows 或驱动改回来自动重设",
-          "5. 网卡按类型自动识别（802.11 判无线，非蓝牙非虚拟且有网关的有线判有线），也可手动指定",
-          "6. 无线网卡被系统禁用时，尝试自动重新启用",
-          "7. 单实例锁，避免定时任务重复拉起导致常驻进程堆积",
-          "8. 静默运行，不闪控制台窗口",
-          "9. 只调接口度量与热点开关，不删路由、不改 DNS、不碰代理设置",
-          "10. 提供 -Status 只读检查，可先看清网卡、路由和热点状态再动手"
+          "每 20 秒检查一次移动热点，关闭后自动拉起",
+          "通过 WinRT NetworkOperatorTetheringManager 官方接口开启热点，不模拟点击",
+          "有线优先路由：无线接口度量设为 9000、有线设为 10",
+          "有线接口仅在当前度量大于 100 时设为 10，避免覆盖手动优化",
+          "每 10 分钟复查接口度量，被系统或驱动改回自动重设",
+          "自动识别物理无线与有线网卡，排除 Wi-Fi Direct、虚拟网卡、蓝牙与隧道",
+          "无线网卡被禁用时尝试用 netsh 启用后重试",
+          "单实例互斥锁 HotspotGuard-Mutex，避免常驻循环重复堆积",
+          "WinRT 加载失败时只守护接口度量；无 Internet 配置时日志限频",
+          "只调整接口度量与热点开关，不删除路由、不改 DNS、不碰代理设置",
+          "本地面板：127.0.0.1:18765 展示任务状态、最近运行、结果代码与日志",
+          "卸载向导可选将网卡接口度量恢复为自动；旧版任务自动匹配与清理"
         ]
       },
       "updates": {
         "zh": [
-          "新增图形化网站界面",
-          "一键启动终端",
-          "一键卸载终端",
-          "修复一键桥接启动网页桥接失败问题"
+          "V1.4：面板新增「关于本项目」署名区域，终端横幅与 README 同步展示作者、官网与交流群",
+          "V1.3：旧版任务自动匹配范围扩大，新增一键删除旧任务入口",
+          "V1.2：项目统一更名为校园网自动登录与热点守护，面板与终端标题同步更新",
+          "V1.1：新增旧版任务扫描与自动清理，支持仅移除旧版任务",
+          "V1.0：无线网卡识别排除 Microsoft Wi-Fi Direct Virtual Adapter，修复禁用网卡启用命令的引号",
+          "V1.0：修复无 Internet 连接配置时日志刷屏；卸载向导可选恢复网卡接口度量为自动"
         ],
         "en": [
-          "新增图形化网站界面",
-          "一键启动终端",
-          "一键卸载终端",
-          "修复一键桥接启动网页桥接失败问题"
+          "V1.4：面板新增「关于本项目」署名区域，终端横幅与 README 同步展示作者、官网与交流群",
+          "V1.3：旧版任务自动匹配范围扩大，新增一键删除旧任务入口",
+          "V1.2：项目统一更名为校园网自动登录与热点守护，面板与终端标题同步更新",
+          "V1.1：新增旧版任务扫描与自动清理，支持仅移除旧版任务",
+          "V1.0：无线网卡识别排除 Microsoft Wi-Fi Direct Virtual Adapter，修复禁用网卡启用命令的引号",
+          "V1.0：修复无 Internet 连接配置时日志刷屏；卸载向导可选恢复网卡接口度量为自动"
         ]
       },
       "type": "app",
       "status": {
-        "zh": "可用",
-        "en": "可用"
+        "zh": "已完成",
+        "en": "已完成"
       },
       "tags": [
         "PowerShell",
         "Windows",
-        "Networking",
-        "Automation"
+        "移动热点",
+        "路由优先级",
+        "WinRT",
+        "本地面板"
       ],
       "featured": false,
       "href": "",
       "repository": "",
-      "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
-      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5",
-      "linkLabel": "VIEW DETAILS ↗",
-      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
-      "architectureHtml": ""
+      "downloadUrl": "assets/downloads/hotspot-guard/hotspot-guard-project.zip",
+      "linkLabel": "下载项目 ↗",
+      "cover": "assets/images/projects/hotspot-guard.webp",
+      "architectureHtml": "assets/embeds/hotspot-guard-architecture.html",
+      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5"
     },
     {
       "id": "quark-downloader",

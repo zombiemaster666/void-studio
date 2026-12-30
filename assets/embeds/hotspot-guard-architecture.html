@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热点守护 系统架构图</title>
+<style>
+  :root {
+    --text: #111827; --muted: #4b5563; --subtle: #6b7280; --faint: #9ca3af;
+    --border: #e5e7eb; --grid: #e5e7eb; --accent: #2563eb; --surface: #f9fafb;
+    --chart-1: #2563eb; --chart-2: #7c3aed; --chart-3: #0891b2; --chart-4: #059669;
+    --chart-5: #d97706; --chart-6: #dc2626; --chart-7: #db2777; --chart-8: #65a30d;
+    --font: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f3f4f6; --muted: #cbd5e1; --subtle: #94a3b8; --faint: #64748b;
+      --border: #334155; --grid: #334155; --accent: #60a5fa; --surface: #111827;
+      --chart-1: #60a5fa; --chart-2: #a78bfa; --chart-3: #22d3ee; --chart-4: #34d399;
+      --chart-5: #fbbf24; --chart-6: #f87171; --chart-7: #f472b6; --chart-8: #a3e635;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  body { margin: 0; padding: 24px 16px 40px; background: var(--surface); color: var(--text); font-family: var(--font); }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub { margin: 0 0 16px; font-size: 12px; color: var(--subtle); }
+  .tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 14px; }
+  .tabs button { font-family: var(--font); font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .tabs button:hover { color: var(--text); background: var(--grid); }
+  .tabs button.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .diagram { background: var(--surface); }
+  .foot { margin-top: 16px; font-size: 11px; color: var(--subtle); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>热点守护 系统架构图</h1>
+  <p class="sub">版本 V1.4 · 作者 ZombieMaster · Windows PowerShell 5.1 · VBScript · WinRT · NetTCPIP · 静态网页</p>
+  <div class="tabs" role="tablist" aria-label="架构图视图">
+    <button type="button" role="tab" data-view="系统架构" aria-selected="true" class="active">系统架构</button>
+    <button type="button" role="tab" data-view="热点与路由" aria-selected="false">热点与路由</button>
+    <button type="button" role="tab" data-view="数据与接口" aria-selected="false">数据与接口</button>
+    <button type="button" role="tab" data-view="安装与旧版迁移" aria-selected="false">安装与旧版迁移</button>
+  </div>
+  <svg id="arch-svg" class="diagram" width="100%" role="img" aria-label="热点守护 系统架构图" style="display:block"></svg>
+  <div class="foot">说明：本图与项目 V1.4 的实际实现一致。作者 ZombieMaster · 官网 https://zombiemaster666.github.io/void-studio/ · 交流群 1047736584。</div>
+</div>
+<script>
+(function () {
+  const svg = document.getElementById('arch-svg');
+  const tabs = Array.from(document.querySelectorAll('[data-view]'));
+  const state = { view: tabs[0].getAttribute('data-view') };
+  const FONT = 'var(--font)';
+  const MONO = 'var(--mono)';
+  const C = {
+    text: 'var(--text)', muted: 'var(--muted)', subtle: 'var(--subtle)', faint: 'var(--faint)',
+    border: 'var(--border)', grid: 'var(--grid)', accent: 'var(--accent)', surface: 'var(--surface)',
+    c1: 'var(--chart-1)', c2: 'var(--chart-2)', c3: 'var(--chart-3)', c4: 'var(--chart-4)',
+    c5: 'var(--chart-5)', c6: 'var(--chart-6)', c7: 'var(--chart-7)', c8: 'var(--chart-8)'
+  };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function charW(ch, fs) { return ch.charCodeAt(0) > 255 ? fs : fs * 0.56; }
+  function wrap(text, maxW, fs) {
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      const tokens = [];
+      let buf = '';
+      for (const ch of para) {
+        const code = ch.charCodeAt(0);
+        if (code > 255) { if (buf) { tokens.push(buf); buf = ''; } tokens.push(ch); }
+        else if (ch === ' ' || ch === '/' || ch === '·' || ch === ',' || ch === ';' || ch === ':') { buf += ch; tokens.push(buf); buf = ''; }
+        else { buf += ch; }
+      }
+      if (buf) tokens.push(buf);
+      let line = '', w = 0;
+      for (const tok of tokens) {
+        const tw = Array.from(tok).reduce(function (sum, ch) { return sum + charW(ch, fs); }, 0);
+        if (w + tw > maxW && line) { lines.push(line.trimEnd()); line = ''; w = 0; }
+        if (tok === ' ' && line === '') continue;
+        if (tw > maxW) {
+          for (const ch of tok) { const cw = charW(ch, fs); if (w + cw > maxW && line) { lines.push(line); line = ''; w = 0; } line += ch; w += cw; }
+        } else { line += tok; w += tw; }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function textEl(x, y, str, opts) {
+    opts = opts || {};
+    const fs = opts.fs || 11;
+    const family = opts.mono ? MONO : FONT;
+    const fill = opts.fill || C.muted;
+    const weight = opts.weight ? 'font-weight:' + opts.weight + ';' : '';
+    const anchor = opts.anchor ? 'text-anchor:' + opts.anchor + ';' : '';
+    return '<text x="' + x + '" y="' + y + '" style="font-family:' + family + ';font-size:' + fs + 'px;' + weight + anchor + '" fill="' + fill + '">' + esc(str) + '</text>';
+  }
+  function defs() {
+    return '<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="' + C.subtle + '"/></marker></defs>';
+  }
+  function card(x, y, w, spec) {
+    const pad = 7;
+    const fs = spec.fs || 10.5;
+    const lineH = fs + 3;
+    const titleFs = 11.5;
+    const lines = [];
+    for (const raw of spec.lines || []) for (const l of wrap(raw, w - pad * 2, fs)) lines.push(l);
+    const titleLines = spec.title ? wrap(spec.title, w - pad * 2, titleFs) : [];
+    const h = pad + titleLines.length * (titleFs + 2.5) + (titleLines.length && lines.length ? 1.5 : 0) + lines.length * lineH + pad - 1.5;
+    let out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + C.surface + '" stroke="' + C.grid + '" stroke-width="1"/>';
+    if (spec.accent) out += '<rect x="' + x + '" y="' + (y + 4) + '" width="2.5" height="' + Math.max(0, h - 8) + '" rx="1.25" fill="' + spec.accent + '"/>';
+    const tx = x + pad + (spec.accent ? 4 : 0);
+    let ty = y + pad + titleFs - 1;
+    for (const t of titleLines) { out += textEl(tx, ty, t, { fs: titleFs, fill: C.text, weight: 600, mono: spec.titleMono }); ty += titleFs + 2.5; }
+    if (titleLines.length && lines.length) ty += 1.5;
+    for (const l of lines) { out += textEl(tx, ty, l, { fs: fs, fill: spec.fill || C.muted, mono: spec.mono }); ty += lineH; }
+    return { svg: out, h: h };
+  }
+  function row(cards, x, y, width, cols, gap) {
+    const cw = (width - gap * (cols - 1)) / cols;
+    let out = '', rowY = y, maxH = 0, col = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = card(x + col * (cw + gap), rowY, cw, cards[i]);
+      out += c.svg; if (c.h > maxH) maxH = c.h; col += 1;
+      if (col === cols || i === cards.length - 1) { rowY += maxH + gap; maxH = 0; col = 0; }
+    }
+    return { svg: out, h: rowY - y - gap };
+  }
+  function vArrow(x, y1, y2) {
+    return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+  }
+
+  function drawArch(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '入口与计划任务', 'Windows 任务计划程序 · 隐藏 VBS 启动', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'HotspotGuard 任务', accent: C.c2, lines: ['3 个触发器：登录、开机、每 15 分钟', '最高权限 · 无超时 · 常驻守护循环'] },
+      { title: 'hotspot-guard.vbs', accent: C.c2, lines: ['wscript.exe 隐藏窗口启动', '调用 hotspot-guard.ps1 -Watchdog'] },
+      { title: '入口脚本', accent: C.c5, lines: ['启动.bat / 一键启动.cmd：安装向导', '一键桥接启动.cmd：只启动面板', '一键卸载.cmd / 一键删除旧任务.cmd'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('wscript.exe 隐藏启动对应 VBS'); y += 22;
+
+    h = header('2', '热点与路由模块', 'hotspot-guard.ps1 · 单实例互斥锁 · 每 20 秒循环', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'hotspot-guard.ps1', accent: C.c2, lines: ['互斥锁 HotspotGuard-Mutex', '读取 hotspot-config.json（缺失用默认值）', '每 20 秒热点检查 · 每 10 分钟复查度量', '支持 -Watchdog / -Once / -Status'] },
+      { title: '网卡识别与度量', accent: C.c3, lines: ['无线：802.11 / WLAN / Wi-Fi', '排除 Microsoft Wi-Fi Direct Virtual Adapter', '有线：有 IPv4 默认网关的物理网卡', '无线度量 9000 · 有线度量 10', '无线被禁用时用 netsh 启用后重试'] },
+      { title: 'WinRT 热点控制', accent: C.c5, lines: ['GetInternetConnectionProfile()', 'NetworkOperatorTetheringManager', 'On / 正在切换 → 不处理', 'Off → StartTetheringAsync()'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('写日志 · 调整接口度量 · 开关移动热点'); y += 22;
+
+    h = header('3', '本地面板层', '只绑定 127.0.0.1:18765 · 隐藏进程托管', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'panel-server.ps1', accent: C.c3, lines: ['HttpListener 监听 127.0.0.1:18765', 'GET /api/status 返回任务状态、后台实例与最近 8 行日志', '静态文件白名单：index.html、css/*.css、js/*.js', '/campus-auth.json 等其他路径返回 404'] },
+      { title: 'index.html 面板', accent: C.c3, lines: ['每 3 秒轮询 /api/status', '校园网 / 热点双状态卡片与运行日志', '磨砂玻璃 / 极透玻璃切换', '关于本项目署名区域'] },
+      { title: '浏览器本地存储', accent: C.c7, lines: ['IndexedDB：CampusAutoLoginLocal', '保存自定义背景图片', '兼容读取旧 GlassDeskLocal 背景'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('面板读取状态、日志与任务信息'); y += 22;
+
+    h = header('4', '数据与系统接口', '配置文件、日志与系统接口', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '本地配置与日志', accent: C.c4, lines: ['hotspot-config.json：网卡别名、度量、间隔', 'hotspot.log：启动、热点状态与开启结果', 'panel-server.log：面板服务启动与错误'] },
+      { title: 'Windows 系统接口', accent: C.c4, lines: ['Get-ScheduledTask / Register-ScheduledTask', 'Get-NetAdapter / Get-NetIPInterface / Set-NetIPInterface', 'WinRT NetworkOperatorTetheringManager', 'WinRT NetworkInformation / netsh'] },
+      { title: '卸载恢复', accent: C.c6, lines: ['卸载向导可选将网卡接口度量恢复为自动', 'Set-NetIPInterface 恢复自动度量', '不删除路由、不改 DNS、不碰代理'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 8;
+
+    const noteLines = wrap('安全边界：面板仅监听 127.0.0.1 · 静态文件白名单 · 不提供账号密码接口 · 只调整接口度量与热点开关 · 脚本不写注册表、不装服务', cw, 10.5);
+    for (const l of noteLines) {
+      out += textEl(pad, y + 10, l, { fs: 10.5, fill: C.subtle });
+      y += 14;
+    }
+    return { markup: out, height: y + pad };
+  }
+
+  function drawFlow(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '触发与单实例', '计划任务触发 · wscript 隐藏启动', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: 'HotspotGuard 任务', accent: C.c2, lines: ['登录、开机、每 15 分钟触发', '最高权限 · 无超时'] },
+      { title: 'hotspot-guard.vbs', accent: C.c2, lines: ['wscript.exe 隐藏窗口启动', '调用 hotspot-guard.ps1 -Watchdog'] },
+      { title: '单实例互斥锁', accent: C.c2, lines: ['HotspotGuard-Mutex', '已有实例运行 → 直接退出 0', '避免常驻循环重复堆积'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('读取 hotspot-config.json 默认配置'); y += 22;
+
+    h = header('2', '网卡识别与度量', '自动识别物理网卡 · 设置接口度量', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '无线网卡识别', accent: C.c3, lines: ['PhysicalMediaType 含 802.11，或名称含 WLAN / Wi-Fi 关键字', '排除 Microsoft Wi-Fi Direct Virtual Adapter', '排除虚拟、蓝牙、隧道、VPN 等适配器', '可用 wlanAlias 指定网卡名'] },
+      { title: '有线网卡识别', accent: C.c3, lines: ['排除无线、蓝牙、虚拟、隧道等适配器', '优先有 IPv4 默认网关且状态为 Up 的网卡', '其次按以太网 / Ethernet / LAN 名称匹配', '可用 ethAlias 指定网卡名'] },
+      { title: '设置接口度量', accent: C.c4, lines: ['无线接口度量设为 9000', '有线当前度量大于 100 时设为 10', '无线被禁用时用 netsh 启用后重试', '每 10 分钟复查一次，防止被系统改回'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('度量越小越优先：插网线走有线'); y += 22;
+
+    h = header('3', '热点保活循环', '每 20 秒检查一次 · WinRT 官方接口', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '读取网络连接配置', accent: C.c5, lines: ['GetInternetConnectionProfile() 获取配置', '没有 Internet 连接配置时 5 分钟内最多记一次日志', 'WinRT 加载失败时只守护度量'] },
+      { title: '读取热点状态', accent: C.c5, lines: ['NetworkOperatorTetheringManager', 'On / 正在切换 → 不重复开启', 'Off → StartTetheringAsync()'] },
+      { title: '处理开启结果', accent: C.c5, lines: ['Success → 记录日志', 'WiFiDeviceOff → 重新设置无线度量', '其他状态 → 记录失败状态'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('每 20 秒循环 · 每 10 分钟复查度量'); y += 22;
+
+    h = header('4', '日志、状态与卸载恢复', 'hotspot.log · 面板状态 · 卸载向导', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '运行日志', accent: C.c4, lines: ['hotspot.log 记录启动、热点状态与开启结果', '面板读取最后 8 行'] },
+      { title: '状态卡片', accent: C.c4, lines: ['任务状态、最近运行、结果代码、后台实例', '常驻守护运行中显示「运行中」'] },
+      { title: '卸载恢复', accent: C.c6, lines: ['卸载向导可选将网卡接口度量恢复为自动', 'Set-NetIPInterface 恢复自动度量', '不删除路由、不改 DNS、不碰代理'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawData(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '配置文件 hotspot-config.json', '缺失时使用默认值 · 空字符串表示自动识别', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '字段', accent: C.c2, lines: ['wlanAlias / ethAlias：留空自动识别', 'wlanMetric：默认 9000', 'ethMetric：默认 10；ethMetricThreshold：默认 100', 'intervalSeconds：默认 20；metricRecheckMinutes：默认 10', 'enableHotspot：默认 true'] },
+      { title: '网卡识别', accent: C.c2, lines: ['无线：PhysicalMediaType 含 802.11', '或名称含 WLAN / Wi-Fi', '排除 Wi-Fi Direct、虚拟、蓝牙、隧道、VPN', '有线：优先有 IPv4 默认网关且状态为 Up', '其次按以太网 / Ethernet / LAN 名称匹配'] },
+      { title: '命令行参数', accent: C.c2, lines: ['-Watchdog：常驻守护循环（计划任务使用）', '-Once：只检查一次热点', '-Status：只读查看网卡、路由与热点状态', '-ConfigPath：指定配置文件路径'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('读取配置后进入网卡识别与守护循环'); y += 22;
+
+    h = header('2', '日志与状态', 'hotspot.log · 面板展示最近 8 行', C.c4);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '日志内容', accent: C.c4, lines: ['热点守护启动', '热点状态与请求开启', '开启结果：Success / WiFiDeviceOff / 其他', '接口度量变更与失败原因'] },
+      { title: '日志限频', accent: C.c4, lines: ['无 Internet 配置时 5 分钟记一次日志', 'WinRT 加载失败时记录一次并只守护度量', '循环异常写入 ERROR 日志'] },
+      { title: '面板状态字段', accent: C.c3, lines: ['installed、task、running', 'last、result、log', 'running 检测命令行包含 hotspot-guard.ps1 的后台实例', 'result 为计划任务上次结果代码'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('写入 hotspot.log，面板读取最近 8 行'); y += 22;
+
+    h = header('3', '本地面板接口', 'panel-server.ps1 · 127.0.0.1:18765', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'GET /api/status', accent: C.c3, lines: ['返回 time、port、campus、hotspot 字段', 'hotspot：installed、task、running', 'last、result、log 为状态与日志', '每 3 秒轮询一次'] },
+      { title: '静态文件白名单', accent: C.c3, lines: ['/ 与 /index.html → index.html', '/css/<名称>.css → css 目录', '/js/<名称>.js → js 目录', '/favicon.ico → 204；其他路径 → 404'] },
+      { title: '安全边界', accent: C.c6, lines: ['只监听 127.0.0.1', '/campus-auth.json 返回 404', '不提供写入网卡配置的接口', '响应头 no-store 与 nosniff'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('只读状态 API，不暴露本地配置'); y += 22;
+
+    h = header('4', '计划任务与系统接口', 'HotspotGuard 触发器 · WinRT · NetTCPIP', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: 'HotspotGuard 触发器', accent: C.c2, lines: ['登录、开机、每 15 分钟', '最高权限（HighestAvailable）· 无超时', '每 15 分钟重复，持续 3650 天'] },
+      { title: '网络与热点接口', accent: C.c4, lines: ['Get-NetAdapter / Get-NetIPInterface', 'Set-NetIPInterface -InterfaceMetric', 'netsh interface set interface admin=enable', 'NetworkOperatorTetheringManager', 'StartTetheringAsync()'] },
+      { title: '旧版任务匹配', accent: C.c5, lines: ['任务名：hotspot.*guard', '动作路径：hotspot-guard.vbs/ps1', '排除当前版本目录自己的任务'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  function drawInstall(W) {
+    const pad = 8;
+    const cw = W - pad * 2;
+    const cols = cw >= 620 ? 3 : cw >= 420 ? 2 : 1;
+    const gap = 8;
+    let y = pad;
+    let out = defs();
+    const header = function (num, title, sub, accent) {
+      let s = '<circle cx="' + (pad + 9) + '" cy="' + (y + 9) + '" r="9" fill="' + accent + '" opacity="0.16"/>';
+      s += '<text x="' + (pad + 9) + '" y="' + (y + 12.5) + '" text-anchor="middle" style="font-family:' + FONT + ';font-size:10px;font-weight:700" fill="' + accent + '">' + num + '</text>';
+      s += textEl(pad + 24, y + 13, title, { fs: 13, fill: C.text, weight: 700 });
+      if (sub) s += textEl(pad + 24, y + 27, sub, { fs: 10.5, fill: C.subtle });
+      return { svg: s, h: sub ? 35 : 20 };
+    };
+    const connector = function (label) {
+      let s = '<line x1="' + (pad + 9) + '" y1="' + y + '" x2="' + (pad + 9) + '" y2="' + (y + 18) + '" stroke="' + C.subtle + '" stroke-width="1.2" marker-end="url(#arrowhead)"/>';
+      s += textEl(pad + 20, y + 13, label, { fs: 10.5, fill: C.subtle });
+      return s;
+    };
+
+    let h = header('1', '环境检查', '启动.bat / 一键启动.cmd → start.ps1', C.c2);
+    out += h.svg; y += h.h + 4;
+    let r = row([
+      { title: '管理员权限', accent: C.c2, lines: ['安装、卸载、删除旧任务自动请求提升', '热点守护需要管理员权限修改接口度量与热点', '一键桥接启动.cmd 不需要管理员权限'] },
+      { title: '环境预检', accent: C.c2, lines: ['Windows PowerShell 版本与管理员状态', '面板端口 18765 是否已占用', '新任务状态', '旧版任务检测结果'] },
+      { title: '旧版任务匹配', accent: C.c5, lines: ['任务名匹配 hotspot.*guard', '动作路径匹配 hotspot-guard.vbs/ps1', '自动排除当前版本目录自己的任务'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('选择模块：热点守护 / 全部安装 / 仅删旧任务'); y += 22;
+
+    h = header('2', '旧版任务清理', '自动匹配旧任务 · 一键删除旧进程', C.c5);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '旧版任务定位', accent: C.c5, lines: ['扫描计划任务名称与动作路径', '识别 DSH-CampusLogin / WindowsHotspotGuard 等旧任务', '读取 VBS / PS1 路径与旧目录', '只移除与热点守护对应的旧任务'] },
+      { title: '清理动作', accent: C.c6, lines: ['停用并注销匹配到的旧任务', '结束旧目录中的 hotspot-guard 进程', '排除当前版本目录自己的任务与进程'] },
+      { title: '一键删除入口', accent: C.c6, lines: ['一键删除旧任务.cmd → start.ps1 -RemoveLegacy', '自动请求管理员权限', '列出旧任务、类型、状态与脚本路径', '回车确认后执行清理'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('注册 HotspotGuard 任务并启动本地面板'); y += 22;
+
+    h = header('3', '注册热点任务', 'HotspotGuard · 3 个触发器 · 最高权限', C.c2);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '任务触发器', accent: C.c2, lines: ['登录、开机、每 15 分钟', '最高权限 · 无超时'] },
+      { title: '任务动作', accent: C.c2, lines: ['wscript.exe 隐藏启动 hotspot-guard.vbs', '调用 hotspot-guard.ps1 -Watchdog', '注册后立即启动一次'] },
+      { title: '运行环境', accent: C.c4, lines: ['Windows 10 / 11，支持移动热点', '需要无线网卡与管理员权限', 'WinRT 与 NetTCPIP 模块'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    out += connector('启动本地面板并打开 127.0.0.1:18765'); y += 22;
+
+    h = header('4', '面板与卸载', '隐藏进程托管 · 127.0.0.1:18765', C.c3);
+    out += h.svg; y += h.h + 4;
+    r = row([
+      { title: '面板服务', accent: C.c3, lines: ['panel-server.ps1 隐藏进程启动', '等待端口就绪后打开默认浏览器', '静态文件白名单：index.html、css/*.css、js/*.js', '/campus-auth.json 等其他路径返回 404', '关闭浏览器不停止后台任务'] },
+      { title: '卸载向导', accent: C.c6, lines: ['仅热点守护 / 全部卸载 / 仅移除旧版任务', '可选将网卡接口度量恢复为自动', '全部卸载时停止本地面板服务'] },
+      { title: '卸载恢复', accent: C.c6, lines: ['Set-NetIPInterface 恢复自动度量', '不删除路由、不改 DNS、不碰代理', '卸载不会自动还原度量，需在向导中选择'] }
+    ], pad, y, cw, cols, gap);
+    out += r.svg; y += r.h + 4;
+    return { markup: out, height: y + pad };
+  }
+
+  const VIEWS = {
+    '系统架构': drawArch,
+    '热点与路由': drawFlow,
+    '数据与接口': drawData,
+    '安装与旧版迁移': drawInstall
+  };
+  let lastWidth = 0;
+  function draw() {
+    const W = Math.max(300, Math.min(760, document.body.clientWidth || 720));
+    lastWidth = W;
+    const render = VIEWS[state.view] || VIEWS[Object.keys(VIEWS)[0]];
+    const result = render(W);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + result.height);
+    svg.setAttribute('width', '100%');
+    svg.style.height = result.height + 'px';
+    svg.innerHTML = result.markup;
+  }
+  function setView(view) {
+    state.view = view;
+    tabs.forEach(function (b) { const on = b.getAttribute('data-view') === view; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    draw();
+  }
+  tabs.forEach(function (btn) { btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); }); });
+  window.addEventListener('resize', function () { const W = Math.max(300, Math.min(760, document.body.clientWidth || 720)); if (W !== lastWidth) draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
