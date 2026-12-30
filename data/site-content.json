@@ -352,7 +352,7 @@
       "linkLabel": "下载源码 ↗",
       "cover": "assets/images/projects/battery-guard.webp",
       "architectureHtml": "assets/embeds/battery-guard-architecture.html",
-      "quarkUrl": ""
+      "quarkUrl": "https://pan.quark.cn/s/d4f06d86adb2"
     },
     {
       "id": "campus-auto-login",
@@ -405,13 +405,14 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
-      "quarkUrl": "",
+      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5",
       "linkLabel": "DOWNLOAD ↗",
       "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
       "updates": {
         "zh": [],
         "en": []
-      }
+      },
+      "architectureHtml": ""
     },
     {
       "id": "hotspot-guard",
@@ -482,9 +483,10 @@
       "href": "",
       "repository": "",
       "downloadUrl": "assets/downloads/campus-auto-login/campus-auto-login-project.zip",
-      "quarkUrl": "",
+      "quarkUrl": "https://pan.quark.cn/s/16a236db44f5",
       "linkLabel": "VIEW DETAILS ↗",
-      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png"
+      "cover": "assets/images/projects/屏幕截图 2026-12-25 095552.png",
+      "architectureHtml": ""
     },
     {
       "id": "quark-downloader",
@@ -806,7 +808,7 @@
       "linkLabel": "下载项目 ↗",
       "cover": "assets/images/projects/void-studio-editor.webp",
       "architectureHtml": "assets/embeds/void-studio-editor-architecture.html",
-      "quarkUrl": ""
+      "quarkUrl": "https://pan.quark.cn/s/1564994bffab"
     },
     {
       "id": "taskmaster",
@@ -883,7 +885,7 @@
       "linkLabel": "下载项目 ↗",
       "cover": "assets/images/projects/taskmaster.webp",
       "architectureHtml": "assets/embeds/taskmaster-architecture.html",
-      "quarkUrl": ""
+      "quarkUrl": "https://pan.quark.cn/s/aab137a86176"
     },
     {
       "id": "x-enhance",
@@ -969,7 +971,7 @@
       "linkLabel": "下载项目 ↗",
       "cover": "assets/images/projects/x-enhance.webp",
       "architectureHtml": "assets/embeds/x-enhance-architecture.html",
-      "quarkUrl": ""
+      "quarkUrl": "https://pan.quark.cn/s/5d49123e6ddf"
     },
     {
       "id": "capy-token-monitor",
@@ -1047,7 +1049,7 @@
       "linkLabel": "下载项目 ↗",
       "cover": "assets/images/projects/capy-token-monitor.webp",
       "architectureHtml": "assets/embeds/capy-token-monitor-architecture.html",
-      "quarkUrl": ""
+      "quarkUrl": "https://pan.quark.cn/s/c2e7553e7201"
     }
   ],
   "plugins": [
